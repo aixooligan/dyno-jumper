@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dyno Jumper</title>
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none}body{margin:0;overflow:hidden;background:#85dfff}canvas{display:block;width:100vw;height:100dvh}button{position:absolute;bottom:max(7%,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);white-space:nowrap;font:bold clamp(20px,4.6vmin,36px) Arial;color:#523009;background:linear-gradient(#ffeb78,#ffbc34);border:4px solid white;padding:.38em 1.4em;border-radius:99px;box-shadow:0 6px #e88b22,0 10px 0 #3479a933;cursor:pointer}button:active{translate:0 4px}
+</style>
+<canvas id="game" aria-label="Dyno Jumper Нажми пробел или коснись экрана для прыжка"></canvas><button id="go">▶ Играть</button>
+<script>
+if(location.protocol==='https:' && location.hash.includes('tgWebApp')){
+ const sdk=document.createElement('script')
+ sdk.src='https://telegram.org/js/telegram-web-app.js'
+ sdk.onload=()=>{const app=window.Telegram.WebApp;app.ready();app.expand()}
+ document.head.append(sdk)
+}
+const c=game.getContext('2d'),ink='#194469',white='#fff',gold='#ffd145'
+let W,H,Y,t=0,dist=0,level=1,n=0,x,j=0,state='intro',last=0
+function resize(){
+ let w=game.clientWidth,h=game.clientHeight,r=Math.min(devicePixelRatio,2),s=Math.min(w/440,h/560)
+ game.width=w*r;game.height=h*r;c.setTransform(s*r,0,0,s*r,0,0)
+ W=w/s;H=h/s;Y=H*.735
+}
+onresize=resize;resize()
+c.lineJoin='round'
+function paint(f,b,l=3,p){
+ if(f){c.fillStyle=f;p?c.fill(p):c.fill()}
+ if(b){c.strokeStyle=b;c.lineWidth=l;p?c.stroke(p):c.stroke()}
+}
+function path(d,...a){paint(...[a[0],a[1],a[2],new Path2D(d)])}
+function oval(x,y,w,h,...a){c.beginPath();c.ellipse(x,y,w,h,0,0,7);paint(...a)}
+function box(x,y,w,h,r,...a){c.beginPath();c.roundRect(x,y,w,h,r);paint(...a)}
+function at(x,y,s,fn){c.save();c.translate(x,y);c.scale(s,s);fn();c.restore()}
+function label(v,x,y,z,f=ink,b,l=5){
+ c.font='1000 '+z+'px "Arial Black",Arial,sans-serif';c.textAlign='center';c.textBaseline='middle'
+ if(b){c.lineWidth=l;c.strokeStyle=b;c.strokeText(v,x,y)}
+ c.fillStyle=f;c.fillText(v,x,y)
+}
+function star(x,y,s,f){at(x,y,s,()=>path('M0 -12 L4 -4 13 -3 6 3 8 12 0 8 -8 12 -6 3 -13 -3 -4 -4Z',f,white,2))}
+function eyes(x,y){
+ oval(x,y,5,7,ink);oval(x+1,y-3,2,2,white)
+}
+function dino(step,mini=false){
+ let green=mini?'#bc8aff':'#53df9c',dark=mini?'#8754d6':'#20b786'
+ for(let i=0;i<4;i++)at(-48+i*8,-29-i*i*3,1,()=>path('M-7 4 Q-10 -18 2 -10 L10 3Z','#ff9e43',ink))
+ box(4,-22-step,23,21,9,dark,ink)
+ path('M-61 -32 Q-39 -15 -31 -50 Q-25 -69 -21 -79 C-21 -114 35 -117 41 -85 Q66 -83 60 -59 Q56 -44 21 -45 Q29 -4 -9 -7 Q-47 -5 -61 -32Z',green,ink,3.8)
+ path('M17 -44 Q26 -21 5 -12 Q-10 -10 -11 -17 Q-11 -39 17 -44','#fff4ba')
+ for(let [a,b] of [[-25,-35],[-18,-42],[-32,-29]])oval(a,b,3,3,dark)
+ box(-21,-20+step,24,20,9,green,ink)
+ path('M0 -41 Q14 -29 18 -38 Q23 -47 9 -49',green,ink)
+ oval(14,-78,10,13,white);eyes(17,-77);oval(46,-74,2.4,3,ink)
+ oval(4,-62,7,4,'#ff968b')
+ path('M17 -62 Q31 -39 47 -61 Q32 -56 17 -62','#803551',ink,2)
+ path('M24 -60 L28 -54 31 -59Z',white)
+ if(!mini){
+ path('M-22 -100 Q-15 -144 -57 -114 Q-26 -168 5 -140 Q30 -123 36 -99Z','#ff4359',ink,3.5)
+ path('M-21 -108 Q-8 -127 -15 -137 Q-1 -131 2 -109','#df234b')
+ c.rotate(.09);box(-36,-111,69,18,9,white,ink,3.5)
+ oval(-63,-105,12,12,white,ink)
+ }
+}
+function obstacle(type){
+ if(type===2){at(0,0,.49,()=>{c.scale(-1,1);dino(0,true)});return}
+ if(type===1){
+ for(let a of [-13,12])box(a,-15,12,15,6,'#abdc52',ink)
+ oval(4,-20,26,19,'#ffad38',ink);path('M-9 -34 L2 -24 13 -25 19 -34 M2 -24 L-1 -12 M13 -25 L21 -12',null,'#b56329')
+ box(-23,-16,56,9,5,'#ffed90',ink)
+ oval(-22,-20,15,14,'#b4e751',ink);oval(-26,-23,3,4,ink);oval(-18,-16,4,2,'#ff9174')
+ }else{
+ path('M-11 0 V-17 Q-29 -17 -29 -33 Q-29 -44 -18 -40 V-32 Q-17 -28 -11 -29 V-49 Q0 -66 11 -49 V-23 Q18 -23 18 -34 Q30 -41 30 -28 Q30 -12 11 -11 V0Z','#45c78f',ink)
+ for(let a of [-5,5])oval(a,-38,2,3,ink)
+ path('M-4 -31 Q0 -27 4 -31',null,ink,2)
+ oval(1,-55,8,5,'#ff6487',ink,2)
+ }
+}
+function scene(){
+ let sky=c.createLinearGradient(0,0,0,Y);sky.addColorStop(0,'#61cafa');sky.addColorStop(1,'#e6fbff');c.fillStyle=sky;c.fillRect(0,0,W,H)
+ for(let i=0;i<W/260+2;i++)at(i*260-(dist*.06)%260,Y-78,1,()=>{
+ path('M-150 0 L-12 -157 Q0 -173 12 -157 L155 0Z','#97d4ef')
+ path('M-65 -96 L-12 -157 Q0 -173 12 -157 L68 -94 27 -112 16 -96 -8 -116 -30 -96 -41 -107Z','#effbff')
+ })
+ for(let i=0;i<W/300+2;i++)at(i*300-(dist*.14)%300,Y-56,1,()=>{
+ oval(0,0,210,61,'#def6ff')
+ for(let a of [0,56,238])at(a,5,a===0?1.12:.64,()=>{
+ for(let k=0;k<3;k++)at(0,-k*29,1-k*.14,()=>{
+ path('M-45 0 L0 -73 45 0 Q0 16 -45 0','#429bb0')
+ path('M-39 -11 L-5 -71 Q0 -78 5 -71 L39 -11 Q30 -5 19 -15 Q0 0 -19 -15 Q-30 -6 -39 -11',white)
+ })
+ })
+ })
+ box(0,Y-48,W,H,0,'#e9faff');box(0,Y+4,W,H,0,'#b3e4fa')
+ for(let i=0;i<W/98+2;i++){let a=i*98-dist%98;oval(a,Y+4,55,11,'#e9faff');oval(a,Y+39,19,4,'#95d4f4');oval(a+31,Y+31,6,3,white)}
+ for(let i=0;i<85;i++)oval((i*137.1+9*Math.sin(t+i))%W,(i*83+t*19)%Y,2+i%3,2+i%3,'#ffffffaa')
+}
+let crossing=false
+function resetObstacle(){x=Math.min(W*.78,570);crossing=false}
+function act(){
+ if(state==='intro'||state==='win'){
+ if(state==='win')level++
+ n=0;j=0;resetObstacle();state='run';go.textContent='↑ Прыжок'
+ }else if(state==='pause')state='run'
+ else if(!j)j=.001
+}
+go.onclick=act
+game.onpointerdown=e=>{if(e.isPrimary)act()}
+onkeydown=e=>{if(e.code==='Space'){e.preventDefault();if(!e.repeat)act()}}
+document.onvisibilitychange=()=>{if(document.hidden&&state==='run')state='pause';last=0}
+function update(dt){
+ if(state!=='run')return
+ if(j){j+=dt;if(j>=1.3)j=0}
+ let dx=210*dt
+ if(!crossing&&x-dx<=102){
+ if(j&&j<.34)crossing=true
+ else dx=Math.max(0,x-102)
+ }
+ x-=dx;dist+=dx
+ if(x<=-76){
+ n++
+ if(n===10){state='win';go.textContent='Дальше ▶';j=0}
+ else resetObstacle()
+ }
+}
+function draw(ms){
+ let dt=last?Math.min(.04,(ms-last)/1000):0;last=ms;t+=dt;update(dt)
+ c.lineJoin='round';c.lineCap='round';scene()
+ let intro=state==='intro',win=state==='win',p=intro?W/2-76:win?W/2:Math.min(W*.24,220)
+ let lift=j?146*4*(j/1.3)*(1-j/1.3):0
+ let wait=x<=102.01&&!crossing&&!j
+ let scale=intro?Math.min(1.55,H/480):win?1.12:.9
+ oval(p,Y,58*scale,9,'#73bcdb66')
+ at(p,Y-lift-3*Math.abs(Math.sin(t*4)),scale,()=>dino(j?5:!intro&&!win&&!wait?4*Math.sin(dist/12):0))
+ if(!win){
+ let a=intro?W/2+92:p+x
+ oval(a,Y,35,6,'#73bcdb66')
+ at(a,Y,intro?1.35:1,()=>obstacle(intro?1:(n+level-1)%3))
+ }
+ if(intro||win){
+ let z=Math.min(W/7.9,H*.134),y=H*.204
+ let title=win?'Ура!':'Dyno Jumper'
+ label(title,W/2,y+6,z,ink,ink,12)
+ label(title,W/2,y,z,gold,ink,12)
+ label(title,W/2,y,z,gold,white,4)
+ let sub=win?'Уровень '+level+' пройден!':'Пробел или касание'
+ box(W/2-137,y+z*.78,274,42,21,white)
+ label(sub,W/2,y+z*.78+22,23)
+ if(win)for(let i=0;i<38;i++)star((i*97)%W,(i*71+t*54)%H, .55,[gold,'#ff5779','#59cf99'][i%3])
+ }else{
+ box(W/2-203,20,406,55,27,white)
+ label('Уровень '+level,W/2-128,48,21)
+ for(let i=0;i<10;i++)star(W/2-43+i*25,47,.99,i<n?gold:'#cee7f6')
+ if(wait||state==='pause'){
+ let msg=state==='pause'?'Продолжить ▶':'Прыгай! ↑'
+ box(W/2-112,H*.29,224,54,27,white)
+ label(msg,W/2,H*.29+28,26)
+ }
+ }
+ requestAnimationFrame(draw)
+}
+requestAnimationFrame(draw)
+</script></html>
+
