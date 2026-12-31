@@ -3,12 +3,13 @@
 <title>Dyno Jumper</title>
 <style>
 *{box-sizing:border-box;touch-action:none;user-select:none}body{margin:0;overflow:hidden;background:#85dfff}canvas{display:block;width:100vw;height:100dvh}button{position:absolute;bottom:max(7%,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);white-space:nowrap;font:bold clamp(20px,4.6vmin,36px) Arial;color:#523009;background:linear-gradient(#ffeb78,#ffbc34);border:4px solid white;padding:.38em 1.4em;border-radius:99px;box-shadow:0 6px #e88b22,0 10px 0 #3479a933;cursor:pointer}button:active{translate:0 4px}
-</style>
+#mute{top:8px;left:auto;right:7px;bottom:auto;transform:none;width:40px;height:40px;background:white;border:0;padding:0;font-size:20px;box-shadow:0 3px #27619a44}</style>
 <canvas id="game" aria-label="Dyno Jumper Нажми пробел или коснись экрана для прыжка"></canvas><button id="go">▶ Играть</button>
-<script>
+<button id="mute"></button><script>
 const c=game.getContext('2d'),ink='#194469',white='#fff',gold='#ffd145'
 let W,H,Y,t=0,dist=0,level=1,n=0,x,j=0,state='intro',last=0
 const inTelegram=location.protocol==='https:' && location.hash.includes('tgWebApp')
+let total=0,starsReady=false
 let loading=inTelegram,cloud=null,highest=1,synced=false
 let key='dyno.level.browser'
 if(inTelegram){
@@ -34,6 +35,14 @@ function saveLevel(v){
 }
 let cached
 try{if(key)cached=localStorage.getItem(key)}catch{}
+let muted=false
+const bank=key&&key+'.stars'
+try{if(bank)total=Number(localStorage.getItem(bank))||0;muted=localStorage.getItem('dyno.quiet')==='1'}catch{}
+function earn(v){
+ total+=v
+ try{if(starsReady)cloud.setItem("dyno_stars",String(total))}catch{}
+ try{if(bank)localStorage.setItem(bank,String(total))}catch{}
+}
 restore(cached)
 if(inTelegram){
  const finish=()=>{loading=false;restore(highest)}
@@ -47,6 +56,13 @@ if(inTelegram){
    app.ready();app.expand()
    if(!app.isVersionAtLeast('6.9'))return finish()
    cloud=app.CloudStorage
+   cloud.getItem('dyno_stars',(err,v)=>{
+    if(!err){
+     starsReady=true
+     total=Math.max(total,Number(v)||0)
+     earn(0)
+    }
+   })
    cloud.getItem('dyno_level',(err,value)=>{
     if(!err){
      synced=true
@@ -117,7 +133,89 @@ function obstacle(type){
  oval(1,-55,8,5,'#ff6487',ink,2)
  }
 }
+const worlds=['Снежный лес','Цветочная долина','Остров пальм','Лунные горы','Страна сладостей']
+function world(l=level){return Math.floor((l-1)/5)%worlds.length}
+let wings=0,alt=0,taken=false,bonus=0,giftTime=0,spark=0,audioCtx,sample
+function sound(...rates){
+ if(muted)return
+ try{
+ if(!audioCtx){
+ audioCtx=new AudioContext()
+ const bytes=atob('gIB/gIB/f39/f39/f39/f39/f39/f39/f39/gICAgIB/f4CAf39/f39/f39/f39/f39/f4B/f39/f4B/f4CAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAf3+AgICAgICAgIB/f3+AgICAgICAgICAgIB/f39/f39/f3+AgICAgICAgICAgIB/f39/f39/f4CAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAf39/f39/f39/f4CAgICAgICAgIB/f39/f39/f39/gICAgICAgIB/f39/f3+AgIB/f39/f39/f4CAgICAgICAgICAf39/f359fXx8e3p6enl6enp7fHx9fn+AgYOFhomLjY+RkpOUlJORj42KhoN/e3dzbmtnZWNhYWFiY2Voa25ydnp/g4eLj5OWmJqcnZ2dnZybmpiWk5GNioaDf3t3dHFua2loZ2ZlZWVlZmdoamttcHN3en+DiIyRlZmdoKOlpqenpqShnpmUjoiBe3RtZ2FcWFRRUFBRVFhdZGtze4OMk5qgpamsrrCwr62qpqGclY+Hf3ZuZl9YUk1KSEhJTVJZYmt2gYyWoKmxuLy9vby5ta+ooJaLfnJmW1NMRkNCQkNFSVBZZHF/jJmmsLm9v8C/vby5tKugk4V3aFtRSURCQUFBQkRJUFpndYSUoq63vb/AwMC/vbmwpZeHdmZYTUZCQUFBQkRKVGFwgJCeqrS5vL29vLm0q6CThHVnW1BIQ0FBQ0dPW2l4iJekr7i9vr68uLGmmYl5aFlORkJAQUJFS1Rgb3+Pnqu0ury9vby5s6mdkIFyZFdOR0NCQ0ZLU15qeYiXpbC4vb69vLixqJuMe2tcT0ZCQEFESlJea3qKmqeyub29vbu2raKVhndoW1BIQ0JESFBZZXKAj5yosri7u7m0raSZi3tsXlJJRENER01YZneHmKayur6+vbqyp5iId2dZTUZDQ0RJUV1tfo+frLW6vL28ubGllYRyYVRKREFBREpVZHaImaizury8u7euoZGAbl5RSERDREZNWWh6jJ2rtbq8vLu2rJ2Me2paTkdDQ0RKVGJyg5Sksbm9vry4r6KRf2xcTkVBQUNIUV5ugJOjsLm8vLu3r6OTgW5eUUhEQ0RHUF1tf5GgrLW6u7q2rqGSgW9gU0pFREZLVWJyg5OirbW5ubiyqZ2Ne2tcUUlFRUdNV2V1hpakrrW3t7WvpZiIeGlcUktISUxUX218ipijrLK0s6+mm41+cGNYUExLTlVgbXuLmaWvtLazrKKUhXZnW1JMS01TXGl3hpShq7G0s62lmYt7bWBVT0xNUVlkcoCPnKevtLSxqZ6QgHFiV05KSk5VYW9+jpyosbW2sqmdj39vYVVOS0xRWWZ0hJOgqrGzsqyilYZ2Z1tSTUxQV2Jwf4+dp6+zsq2kmYt7bGBWUE5QVV9reYeVoamur6ylm4+Bc2ddVlNTWF9qd4SQnKSqq6mimY2Ac2deV1RVWWJteoiVoKitramhlYd4al5VUVBUXGh3hpWiq7CxraSYiXlqXlVQT1NbZnSDkp+prrCtppuNfW5hV1FPUVhjcYGQnaiusK6mm4x8bF9VT05SWmd3h5ekrbKxqp+Qf29gVlFQVV9sfI2bp62uqqGTg3NkWVJQVFxoeIiWoqqurKSZi3trXlVRUlhjcYGRn6mvr6qgk4JyY1hRT1JbaHiKmaausK2lmIh3ZlpRTlFZZXWGlqOsr62mmot6al1VUlRbZ3WFlKCnqqihlYd4al9YVlhfaniGlJ+mqKWek4V2aV9aWFxkb32Ll6ClpJ+Win1wZV5cXmVvfIiUnKGgm5OHe29mYF5haHF9iJOanZyXj4V7cmxpam50fIOKjpCPjIZ/eXRxcHJ2fIGHi46PjYmEfndybm1vc3mAiI6SlJKNhn51b2ppbHJ6hIyTl5eTjIN5cWtnaGxzfIaOlJeXk4yDenFraGltc3uEjJKVlZKMhHx1b2xsb3V8g4qOkI+MhoB5dHBvcXV7gYeMj4+NiYR+eXVzc3Z6foOHiYqIhoJ9eXZ0dXd6f4SJjI6Ni4aAenVxb3BzeX+Fio6PjYmDfXdzcnR3fYKHi4yLh4J9eXV0dXh8gISHiIiGhIF/fXx8fX5/gIB/f35+fX5+gIGCg4ODgoF/fnx6enp7fH+BhIWGhoWDgH58enl5enx+gYOEhISCgH99fX1+f4CAgYCAgH9/fn5+f4CBgoODgoF/fXx7ent8foCCg4SFhIOBgH58e3t8fX5/gYGCgoKCgoGAfn18fHx9foCBgoKCgoGBgIB/f39+fn5+f3+AgYGBgH9/f4CAgYKDgoGAfnx7e3x9f4GDhISDgoB/fn1+fn9/gH9/f3+AgIGCg4KCgH9+fX19fn+AgIGBgIB/fn5/f4CBgYGAf35+fX5/gIGCg4KCgH9+fX19fn+AgYGCgoGBgH9+fn5+f3+AgICBgICAgH9/f39/fn9/gICBgYGAgH9/fn5+f3+AgICAf39/f3+AgICAgICAgICAf39/f39+fn5/gICBgYGAgH9/f39/f39/f3+AgICAgICAgH9+fn5+f3+AgYGBgICAf39/f39+fn5+f3+AgYGBgYGAf359fX1+f4CAgYGBgYGBgIB/fn19fX5/gIGCgoKBgH9/fn19fX5/f4CBgYGBgYGAf39+fn19fX5/gIGCgoGBgIB/f35+fn5+fn+AgIGCgoKBgH9/fn5+fn5/f3+AgICAgICAgIGBgH9/fn5+fn+AgICAgICAgIB/fn5+fn9/gICAgICAgICAf39+fn5/f3+AgICAgYGAgH9/fn5+f3+AgICAgICAgICAf39/f39/f4CAgYGBgIB/f35+fn5/gICBgoKBgIB/f35+fn1+f4CBgoKBgYCAf39/f35+fn9/gIGBgYCAgIB/f35+fn5/gICBgYGAgICAf39+fn5+f4CAgYGBgICAgH9/fn19fn5/gIGBgYGBgYB/fn59fn5/gIGBgYGBgIB/f35+fn5/gICBgYGBgYCAf39+fn5+f4CAgYGBgYCAgH9+fn5+f3+AgYGBgYGAgH9/fn5+fn+AgYGBgYGBgH9/fn5+fn5/gIGBgYGBgIB/fn5+fn5/gIGBgYGBgIB/f35+fn5/f4CBgYGBgYCAf39+fn5+f3+AgIGBgYGAgH9+fn5+f3+AgICBgYCAgH9/fn5/f3+AgICAgICAgH9/f39/f4CAgICAgIB/f39/f39/gICAgICAgIB/f39/f39/gICAgICAgH9/f35+f3+AgIGBgYGAgH9/f35+f39/gICBgYCAf39/f39/f3+AgICAgICAf39/f39/f4CAgICAgICAf39/f39/f4CAgICAgH9/f39/f3+AgICAgICAf39/f39/f4CAgICAgH9/f39/f39/gICAgICAgH9/f39/f39/gICAgICAgH9/f39/f3+AgICAgICAf39/f39/f4CAgICAgIB/f39/f39/gICAgICAgH9/f39/f3+AgICAgICAf39/f39/gICAgICAgIB/f39/f39/gICAgICAgH9/f39/f3+AgICAgIB/f39/f39/f4CAgICAgICAf39/f39/gICAgICAf39/f39/f3+AgICBgICAf39/f39/f3+AgICAgH9/f39/f3+AgICAgICAgH9/f39/f39/gICAgICAf39/f39/gICAgICAgH9/f39/f3+AgICAgICAgH9/f39/f3+AgICAgIB/f39/f39/gICAgICAgIB/f39/f39/gICAgICAgIB/f39/f4CAgICAgICAf39/f39/f4CAgICAgIB/f39/f39/gICAgICAgH9/f39/f4CAgICAgIB/f39/f39/f4CAgICAgIB/f39/f3+AgICAgICAf39/f39/f4CAgICAgICAf39/f39/f4CAgICAgH9/f39/f4CAgICAgICAf39/f39/f4CAgICAgH9/f39/f4CAgICAgIB/f39/f39/gICAgICAgIB/f39/gICAgICAgIB/f39/f39/f4CAgICAgIB/f39/f3+AgICAgICAgH9/f39/f3+AgICAgICAf39/f3+AgICAgICAgH9/f39/f3+AgICAgICAf39/f4CAgICAgICAf39/f39/f4CAgICAgICAgH9/f3+AgICAgICAf39/f39/f3+AgICAgICAgIB/f39/f4CAgICAf39/f39/f3+AgICAgICAgH9/f39/f4CAgICAgH9/f39/f4CAgICAgICAgH9/f39/f3+AgICAgIB/f39/gICAgICAgICAf39/f39/f4CAgICAgH9/f3+AgICAgICAgICAgIB/f39/f39/gICAgICAgICAgICAgICAgICAgH9/f39/f3+AgICAgICAgICAgICAgICAgICAgH9/f39/f39/gICAgICAgICAgICAgICAgICAgH9/f39/f3+AgICAgICAgICAgICAgICAgICAf39/f39/f3+AgICAgICAgICAgIB/f3+AgICAgIB/f39/f4CAgICAgICAgICAf39/f3+AgICAgIB/f39/gICAgICAgICAgICAf39/f3+AgICAgICAgICAgICAgICAgICAgICAgH9/f39/f4CAgICAgICAgICAgICAgICAgICAf39/f39/f4CAgICAgICAgICAgICAgICAgICAf39/f39/gICAgICAgICAgICAgICAgICAgICAgIB/f39/gICAgICAgICAgICAgICAgICAgICAgIB/f39/gICAgICAgICAgICAgH+AgICAgICAgIB/f39/gICAgICAgICAgICAf39/f4CAgICAgIB/f39/f4CAgICAgICAgICAf39/f3+AgICAgICAgICAgICAgICAgICAgICAgH9/f39/gICAgICAgICAgICAgICAgICAgICAgICAgH+AgICAgICAgICAgICAgICAgICAgICAgICAgH+AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAf39/f39/gICAgICAgICAgICAgICAgICAgIB/f39/f39/gICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIB/f3+AgICAgICAgICAgICAf39/f3+AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA')
+ sample=audioCtx.createBuffer(1,bytes.length,12000)
+ const data=sample.getChannelData(0)
+ for(let i=0;i<bytes.length;i++)data[i]=(bytes.charCodeAt(i)-128)/260
+ }
+ if(audioCtx.state==='suspended')audioCtx.resume().catch(()=>{})
+ rates.forEach((v,i)=>{
+ const s=audioCtx.createBufferSource();s.buffer=sample;s.playbackRate.value=v
+ s.connect(audioCtx.destination);s.start(audioCtx.currentTime+i*.14)
+ })
+ }catch{}
+}
+const muteButton=document.getElementById?.('mute')
+function showMute(){
+ if(!muteButton)return
+ muteButton.textContent=muted?'🔇':'🔊'
+ muteButton.setAttribute('aria-label',muted?'Включить звук':'Выключить звук')
+}
+if(muteButton){
+ showMute()
+ muteButton.onclick=()=>{muted=!muted;showMute();sound(1);muteButton.blur()
+ try{localStorage.setItem('dyno.quiet',muted?'1':'0')}catch{}}
+}
+function landscape(w){
+ const [top,bottom,hills,ground,edge]=[
+ [],['#60ccff','#fff3b7','#6eca99','#bff47a','#75cb68'],
+ ['#ff9572','#ffec99','#39c8cd','#ffe094','#efaf59'],
+ ['#242565','#9775dc','#62539f','#ddd1ff','#9988d4'],
+ ['#ed99d5','#ffefcc','#da84bf','#fff2f8','#fc98bd']][w]
+ let g=c.createLinearGradient(0,0,0,Y);g.addColorStop(0,top);g.addColorStop(1,bottom);c.fillStyle=g;c.fillRect(0,0,W,H)
+ oval(W*.78,Y*.42,51,51,w===3?'#fff5ce':'#ffeb88')
+ if(w===3)for(let i=0;i<38;i++)star((i*179)%W,(i*71)%Y,.22+.1*Math.sin(t+i),white)
+ for(let i=0;i<W/260+2;i++)oval(i*260-dist*.06%260,Y-34,175,100+26*Math.sin(i*3),hills)
+ if(w===2)box(0,Y-100,W,96,0,hills)
+ for(let i=0;i<W/210+2;i++)at(i*210-dist*.18%210,Y-40,.87,()=>{
+ if(w===3){
+ path('M-122 0 L-16 -169 92 0Z','#473f85')
+ path('M-58 -102 L-16 -169 27 -102 1 -114 -10 -93 -30 -116Z','#bcb7fa')
+ }else if(w===2){
+ path('M-9 0 Q-38 -88 0 -146 Q-15 -75 14 0Z','#be7444')
+ at(0,-138,1,()=>{for(let a of [-1.4,-.7,0,.7,1.4]){c.save();c.rotate(a);path('M0 0 Q-27 -44 0 -80 Q27 -35 0 0',a>0?'#29a983':'#198979');c.restore()}})
+ }else if(w===1){
+ box(-9,-115,18,120,7,'#609858')
+ for(let a=0;a<7;a++)oval(34*Math.sin(a*.898),-118+34*Math.cos(a*.898),24,24,i%2?'#ff8ca5':white)
+ oval(0,-118,23,23,gold)
+ }else{
+ box(-7,-148,14,150,6,white)
+ oval(0,-131,59,59,i%2?'#fb6391':'#9e7dea',white,6)
+ path('M0 -131 C-10 -152 -38 -127 -15 -110 S38 -104 34 -141 S-39 -197 -46 -125',null,white,10)
+ }
+ })
+ box(0,Y-47,W,H,0,ground);box(0,Y+4,W,H,0,edge)
+ for(let i=0;i<W/85+2;i++){let a=i*85-dist%85;oval(a,Y,47,14,ground);oval(a,Y+32,15,4,'#ffffff60')}
+}
+function feather(){
+ at(-20,-49,1,()=>{
+ c.rotate(.38*Math.sin(t*13))
+ path('M0 0 Q-20 -39 -70 -55 Q-71 -33 -52 -27 Q-68 -12 -40 -8 Q-46 9 -9 12Z',white,'#407bbc',3)
+ path('M-52 -27 L-24 -14 M-40 -8 L-20 -4',null,'#9bdeff',4)
+ })
+}
+function present(){
+ const y=H*.14+Math.min(W/7.9,H*.134)*.78+21
+ box(W/2-160,y-22,320,44,22,white)
+ at(W/2-132,y+3,.75+.2*Math.abs(Math.sin((t-giftTime)*6)),()=>{
+ box(-21,-14,42,34,4,'#eb4666')
+ for(let a of [-9,9])oval(a,-21,8,6,null,gold,5)
+ box(-24,-17,48,9,3,'#ff7381');box(-4,-17,8,37,2,gold)
+ })
+ label('Уровень '+level+' пройден!',W/2-11,y,19)
+ label('+'+bonus,W/2+105,y,22);star(W/2+138,y,1,gold)
+}
+
 function scene(){
+ if(world())return landscape(world())
  let sky=c.createLinearGradient(0,0,0,Y);sky.addColorStop(0,'#61cafa');sky.addColorStop(1,'#e6fbff');c.fillStyle=sky;c.fillRect(0,0,W,H)
  for(let i=0;i<W/260+2;i++)at(i*260-(dist*.06)%260,Y-78,1,()=>{
  path('M-150 0 L-12 -157 Q0 -173 12 -157 L155 0Z','#97d4ef')
@@ -137,14 +235,14 @@ function scene(){
  for(let i=0;i<85;i++)oval((i*137.1+9*Math.sin(t+i))%W,(i*83+t*19)%Y,2+i%3,2+i%3,'#ffffffaa')
 }
 let crossing=false,flip=false
-function resetObstacle(){x=Math.min(W*.78,570);crossing=false;flip=false}
+function resetObstacle(){x=Math.min(W*.78,570);crossing=false;flip=false;taken=false}
 function act(){
  if(loading)return
  if(state==='intro'||state==='win'){
  if(state==='win')level=Math.max(level+1,highest)
- n=0;j=0;resetObstacle();state='run';go.textContent='↑ Прыжок'
+ wings=alt=spark=0;sound(1.1);n=0;j=0;resetObstacle();state='run';go.textContent='↑ Прыжок'
  }else if(state==='pause')state='run'
- else if(!j)j=.001
+ else if(!j&&!wings){j=.001;sound(.87)}
 }
 go.onclick=act
 let hero=0
@@ -214,16 +312,24 @@ onkeydown=e=>{
 document.onvisibilitychange=()=>{if(document.hidden&&state==='run')state='pause';last=0}
 function update(dt){
  if(state!=='run')return
+ spark=Math.max(0,spark-dt)
+ alt=Math.max(0,Math.min(1,alt+(wings?1:-1)*dt*3))
  if(j){j+=dt;if(j>=1.3)j=0}
  let dx=210*dt
  if(!crossing&&x-dx<=102){
- if(j&&j<.34){crossing=true;flip=Math.random()<.2}
+ if(wings)crossing=true
+ else if(j&&j<.34){crossing=true;flip=Math.random()<.2}
  else dx=Math.max(0,x-102)
  }
  x-=dx;dist+=dx
+ if(crossing&&!taken&&x<=24&&(j||wings)){
+ taken=true;spark=.5;earn(1);sound(1.65)
+ }
  if(x<=-76){
  n++
- if(n===10){saveLevel(level+1);state='win';go.textContent='Дальше ▶';j=0}
+ if(wings&&!--wings)go.textContent='↑ Прыжок'
+ if(n===4){wings=3;j=0;alt=1;go.textContent='Летим!';sound(1.15,1.8)}
+ if(n===10){giftTime=t;bonus=3+Math.floor(Math.random()*6);earn(bonus);sound(1,1.32,1.75);saveLevel(level+1);state='win';go.textContent='Дальше ▶';j=0}
  else resetObstacle()
  }
 }
@@ -231,8 +337,8 @@ function draw(ms){
  let dt=last?Math.min(.04,(ms-last)/1000):0;last=ms;t+=dt;update(dt)
  c.lineJoin='round';c.lineCap='round';scene()
  let intro=state==='intro',win=state==='win',p=intro?W/2-76:win?W/2:Math.min(W*.24,220)
- let lift=j?146*4*(j/1.3)*(1-j/1.3):0
- let wait=x<=102.01&&!crossing&&!j
+ let lift=alt?alt*(142+8*Math.sin(t*5)):j?146*4*(j/1.3)*(1-j/1.3):0
+ let wait=!wings&&x<=102.01&&!crossing&&!j
  let scale=intro?Math.min(1.55,H/480):win?1.12:.9
  if(!choosing()){oval(p,Y,58*scale,9,'#73bcdb66')
  at(p,Y-lift-3*Math.abs(Math.sin(t*4)),scale,()=>{
@@ -240,10 +346,19 @@ function draw(ms){
    const u=Math.max(0,Math.min(1,(82-x)/150))
    c.translate(0,-65);c.rotate(2*Math.PI*u*u*(3-2*u));c.translate(0,65)
   }
-  buddy(hero,j?5:!wait?4*Math.sin(dist/12):0)
+  buddy(hero,j||wings?5:!wait?4*Math.sin(dist/12):0)
+  if(alt)feather()
  })
  } if(!choosing()){
  let a=intro?W/2+92:p+x
+ if(!taken){
+ oval(a,Y-195,26,26,'#fff5b677')
+ star(a,Y-195+4*Math.sin(t*5),1.65,gold)
+ }
+ if(spark>0){
+ for(let q=0;q<7;q++)star(p+Math.sin(q*.898)*(1-spark)*70,Y-204+Math.cos(q*.898)*(1-spark)*70,spark*1.6,gold)
+ label('+1',p,Y-260+spark*55,26,gold,ink)
+ }
  oval(a,Y,35,6,'#73bcdb66')
  at(a,Y,intro?1.35:1,()=>obstacle(intro?1:(n+level-1)%3))
  }
@@ -254,13 +369,19 @@ function draw(ms){
  label(title,W/2,y,z,gold,ink,12)
  label(title,W/2,y,z,gold,white,4)
  let sub=win?'Уровень '+level+' пройден!':'Выбери героя'
- box(W/2-137,y+z*.78,274,42,21,white)
- label(sub,W/2,y+z*.78+22,23)
+ if(win)present()
+ else{box(W/2-137,y+z*.78,274,42,21,white)
+ label(sub,W/2,y+z*.78+22,23)}
+ box(W/2-60,6,120,31,16,white);star(W/2-37,21,.92,gold);label(total,W/2+13,22,18)
  choices();if(win)for(let i=0;i<38;i++)star((i*97)%W,(i*71+t*54)%H, .55,[gold,'#ff5779','#59cf99'][i%3])
  }else{
- box(W/2-203,20,406,55,27,white)
- label('Уровень '+level,W/2-128,48,21)
- for(let i=0;i<10;i++)star(W/2-43+i*25,47,.99,i<n?gold:'#cee7f6')
+ box(W/2-203,54,406,44,22,white)
+ box(W/2-166,9,332,38,19,white)
+ label(worlds[world()],W/2-53,29,18)
+ star(W/2+75,28,1,gold);label(total,W/2+119,29,18)
+ if(wings)label('Крылья × '+wings,W/2,126,22,white,ink)
+ label('Уровень '+level,W/2-128,77,20)
+ for(let i=0;i<10;i++)star(W/2-43+i*25,76,.99,i<n+Number(taken)?gold:'#cee7f6')
  if(wait||state==='pause'){
  let msg=state==='pause'?'Продолжить ▶':'Прыгай! ↑'
  box(W/2-112,H*.29,224,54,27,white)
