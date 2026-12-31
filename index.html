@@ -7,11 +7,12 @@
 <style>
 footer{position:absolute;bottom:max(7%,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:clamp(10px,4vw,28px)}
 footer button{position:static;transform:none;padding-inline:min(1.4em,6vw)}
-#heroes{background:#fff;color:#194469;font-size:clamp(16px,3.8vmin,27px);min-height:44px;padding-inline:.8em;box-shadow:0 5px #68b7dd}
+#heroes{top:8px;left:7px;bottom:auto;transform:none;width:40px;height:40px;background:white;color:#194469;border:0;padding:0;font:700 26px/40px Arial,sans-serif;box-shadow:0 3px #27619a44}
 @media(max-height:380px){footer{bottom:4%}footer button{padding-block:.14em}}
 </style>
 <canvas id="game" aria-label="Dyno Jumper Нажми пробел или коснись экрана для прыжка"></canvas>
-<footer><button id="heroes" hidden>↩ Герои</button><button id="go">▶ Играть</button></footer>
+<button id="heroes" aria-label="Выбрать героя" hidden>↩</button>
+<footer><button id="go">▶ Играть</button></footer>
 <button id="mute"></button><script>
 const c=game.getContext('2d'),ink='#194469',white='#fff',gold='#ffd145'
 let W,H,Y,t=0,dist=0,level=1,n=0,x,j=0,state='intro',last=0
@@ -399,13 +400,23 @@ function draw(ms){
  box(W/2-60,6,120,31,16,white);star(W/2-37,21,.92,gold);label(total,W/2+13,22,18)
  choices();if(win)for(let i=0;i<38;i++)star((i*97)%W,(i*71+t*54)%H, .55,[gold,'#ff5779','#59cf99'][i%3])
  }else{
+ const unit=W/game.clientWidth
+ c.save()
+ c.translate(0,Math.max(0,55*unit-54))
  box(W/2-203,54,406,44,22,white)
+ c.save()
+ c.translate(W/2,Math.min(28*unit,54-27*unit))
+ const hudScale=Math.min(1,(W-108*unit)/332)
+ c.scale(hudScale,hudScale)
+ c.translate(-W/2,-28)
  box(W/2-166,9,332,38,19,white)
  label(worlds[world()],W/2-53,29,18)
  star(W/2+75,28,1,gold);label(total,W/2+119,29,18)
+ c.restore()
  if(wings)label('Крылья × '+wings,W/2,126,22,white,ink)
  label('Уровень '+level,W/2-128,77,20)
  for(let i=0;i<10;i++)star(W/2-43+i*25,76,.99,i<n+Number(taken)?gold:'#cee7f6')
+ c.restore()
  if(wait||state==='pause'){
  let msg=state==='pause'?'Продолжить ▶':'Прыгай! ↑'
  box(W/2-112,H*.29,224,54,27,white)
@@ -416,5 +427,6 @@ function draw(ms){
 }
 requestAnimationFrame(draw)
 </script></html>
+
 
 
