@@ -101,8 +101,70 @@ function act(){
  else if(!j)j=.001
 }
 go.onclick=act
-game.onpointerdown=e=>{if(e.isPrimary)act()}
-onkeydown=e=>{if(e.code==='Space'){e.preventDefault();if(!e.repeat)act()}}
+let hero=0
+const names=['Динозаврик','Единорожек','Щеночек']
+function buddy(id,step){
+ if(!id)return dino(step)
+ const pony=id===1, coat=pony?white:'#ffb353',trim=pony?'#ae73e9':'#a14b30',pink='#ff78ad'
+ at(-32,-40,1,()=>{
+ c.rotate(.15*Math.sin(t*7))
+ if(pony){
+ path('M4 5 Q-17 -33 -40 17 Q-25 7 -39 31 Q-15 33 4 5Z',pink,ink)
+ path('M-34 27 Q-13 -2 0 1 Q-14 3 -21 19Z','#906be6')
+ }else path('M4 0 Q-34 12 -23 -25 Q-18 -32 -12 -18 Q-12 -8 6 -13Z',coat,ink)
+ })
+ for(let i of [-1,1])box(i*21-5,-35-i*step,16,33,7,trim,ink)
+ oval(-7,-40,36,23,coat,ink)
+ for(let i of [-1,1]){
+ let a=i*19-17,b=-31+i*step
+ box(a,b,18,30,8,coat,ink);box(a,b+19,21,12,6,pony?trim:'#fff1d2',ink)
+ }
+ if(pony){
+ for(let i=0;i<4;i++)oval(-16-i*2,-95+i*15,16,15,[pink,'#a78bfa','#59dbde',pink][i],ink)
+ path('M-12 -36 L-8 -93 28 -88 18 -34',coat,ink)
+ }else{box(-10,-61,42,12,6,'#fa4056',ink);oval(17,-47,7,7,gold,ink)}
+ oval(15,-83,37,35,coat,ink)
+ if(pony){
+ path('M19 -106 L42 -145 39 -102Z',gold,ink)
+ path('M32 -126 L40 -122 M26 -115 L39 -110',null,'#ed933e')
+ path('M-8 -100 Q-24 -144 9 -110',white,ink)
+ path('M-14 -88 Q-23 -131 30 -110 Q24 -93 5 -96 L8 -101Z',pink,ink)
+ }else{
+ oval(23,-86,16,19,'#d47634')
+ path('M-2 -104 C-25 -135 -57 -51 -20 -56 Q1 -54 -2 -104Z',trim,ink)
+ }
+ oval(42,-67,22,16,pony?'#ffc6df':'#fff3d4',ink)
+ eyes(23,-87);oval(8,-72,7,4,'#ff939e')
+ oval(55,-74,pony?3:9,pony?3:6,ink)
+ if(!pony)box(34,-61,12,16,6,pink,ink,2)
+ path('M29 -65 Q36 -55 46 -63',null,ink)
+}
+function spacing(){return Math.min(W*.316,H*.29,200)}
+function choices(){
+ const d=spacing()
+ for(let i=0;i<3;i++)at(W/2+(i-1)*d,H*.58,d/150,()=>{
+ const active=i===hero
+ box(-68,-94,136,194,22,'#307aa555')
+ box(-68,-100,136,194,22,active?'#fff5cd':'#f7fdff',active?'#ffac1a':white,5)
+ oval(0,49,46,7,'#bde3ed')
+ at(0,48-(active?Math.abs(Math.sin(t*3))*6:0),.84,()=>buddy(i,0))
+ label(names[i],0,73,18)
+ if(active){oval(49,-87,17,17,'#10b689',white);path('M41 -87 l6 6 10 -12',null,white,4)}
+ })
+}
+function choosing(){return state==='intro'||state==='win'}
+game.onpointerdown=e=>{
+ if(!e.isPrimary)return
+ if(!choosing())return act()
+ let d=spacing(),i=Math.round((e.clientX*W/game.clientWidth-W/2)/d)+1
+ if(i>=0&&i<3&&Math.abs(e.clientY*H/game.clientHeight-H*.58)<d*.72)hero=i
+}
+onkeydown=e=>{
+ if(choosing()&&['ArrowLeft','ArrowRight'].includes(e.code)){
+ e.preventDefault();hero=(hero+(e.code==='ArrowLeft'?2:1))%3
+ }
+ if(e.code==='Space'){e.preventDefault();if(!e.repeat)act()}
+}
 document.onvisibilitychange=()=>{if(document.hidden&&state==='run')state='pause';last=0}
 function update(dt){
  if(state!=='run')return
@@ -126,23 +188,23 @@ function draw(ms){
  let lift=j?146*4*(j/1.3)*(1-j/1.3):0
  let wait=x<=102.01&&!crossing&&!j
  let scale=intro?Math.min(1.55,H/480):win?1.12:.9
- oval(p,Y,58*scale,9,'#73bcdb66')
- at(p,Y-lift-3*Math.abs(Math.sin(t*4)),scale,()=>dino(j?5:!intro&&!win&&!wait?4*Math.sin(dist/12):0))
- if(!win){
+ if(!choosing()){oval(p,Y,58*scale,9,'#73bcdb66')
+ at(p,Y-lift-3*Math.abs(Math.sin(t*4)),scale,()=>buddy(hero,j?5:!intro&&!win&&!wait?4*Math.sin(dist/12):0))
+ } if(!choosing()){
  let a=intro?W/2+92:p+x
  oval(a,Y,35,6,'#73bcdb66')
  at(a,Y,intro?1.35:1,()=>obstacle(intro?1:(n+level-1)%3))
  }
  if(intro||win){
- let z=Math.min(W/7.9,H*.134),y=H*.204
+ let z=Math.min(W/7.9,H*.134),y=H*.14
  let title=win?'Ура!':'Dyno Jumper'
  label(title,W/2,y+6,z,ink,ink,12)
  label(title,W/2,y,z,gold,ink,12)
  label(title,W/2,y,z,gold,white,4)
- let sub=win?'Уровень '+level+' пройден!':'Пробел или касание'
+ let sub=win?'Уровень '+level+' пройден!':'Выбери героя'
  box(W/2-137,y+z*.78,274,42,21,white)
  label(sub,W/2,y+z*.78+22,23)
- if(win)for(let i=0;i<38;i++)star((i*97)%W,(i*71+t*54)%H, .55,[gold,'#ff5779','#59cf99'][i%3])
+ choices();if(win)for(let i=0;i<38;i++)star((i*97)%W,(i*71+t*54)%H, .55,[gold,'#ff5779','#59cf99'][i%3])
  }else{
  box(W/2-203,20,406,55,27,white)
  label('Уровень '+level,W/2-128,48,21)
@@ -157,4 +219,5 @@ function draw(ms){
 }
 requestAnimationFrame(draw)
 </script></html>
+
 
