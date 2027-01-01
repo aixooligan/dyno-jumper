@@ -587,18 +587,34 @@ function beginWater(){
 function leaveWater(){
  water.phase='out';water.age=0;sound(1.3,.9);rampButton()
 }
+function puddleReady(w){
+ return w?.kind===1&&w.phase==='in'&&w.d<=360&&w.d>130&&!w.armed
+}
 function swim(dt){
  const w=water
  w.age+=dt
- if(w.phase==='in'){
-  const dx=Math.min(w.d,travel(w.d)*dt)
+ if(w.phase==='leap'){
+  const dx=Math.min(w.d+205,275*dt)
   w.d-=dx;dist+=dx
+  if(w.d<=-205){
+   w.phase='clear';earn(3);stuntGlow=1.1;sound(1.45,1.85)
+   rampButton()
+  }
+ }else if(w.phase==='in'){
+  const ready=puddleReady(w)
+  const dx=Math.min(w.d,(ready?125:travel(w.d))*dt)
+  w.d-=dx;dist+=dx
+  if(ready!==puddleReady(w))rampButton()
+  if(w.armed&&w.d<=205){
+   w.phase='leap';w.launch=w.d;w.age=0;sound(.87);rampButton()
+   return
+  }
   if(w.d===0){
    w.age=0;w.phase=w.kind===1?'mud':'rest'
    sound(.68,1.14);rampButton()
   }
  }else if(w.phase==='mud'&&w.age>=1.8)leaveWater()
- else if(w.phase==='out'){
+ else if(w.phase==='out'||w.phase==='clear'){
   const dx=270*dt
   w.d-=dx;dist+=dx
   if(w.d< -runnerX()-212){water=null;x=entry();rampButton()}
@@ -683,14 +699,24 @@ function muddy(w){
 function waterScene(p){
  const w=water
  const f=w.phase==='in'?1-w.d/w.start:w.phase==='out'?Math.max(0,1-w.age/1.1):1
- const center=p+(W/2-p)*f*f*(3-2*f)
+ const center=w.kind===1?p:p+(W/2-p)*f*f*(3-2*f)
  at(center+w.d,Y,1,()=>shoreline(w))
+ if(w.kind===1&&w.phase!=='mud'&&w.phase!=='out'){
+  const u=w.phase==='leap'?(w.launch-w.d)/(w.launch+205):0
+  const h=4*158*u*(1-u)+(j?146*4*(j/1.3)*(1-j/1.3):0)
+  oval(p,Y,48,8,'#19446930')
+  at(p,Y-h,.9,()=>{
+   if(ride>=0){rider()}
+   else buddy(hero,h?5:4*Math.sin(dist/12))
+  })
+  return
+ }
  if(w.phase==='rest')at(center,Y+4*Math.sin(t*2.7),1,()=>{c.rotate(.035*Math.sin(t*2));relax(w)})
  else if(w.phase==='mud')at(center,Y,1,()=>muddy(w))
  else{
   const q=w.phase==='in'?Math.max(0,1-w.d/185):Math.min(1,w.age/.8)
   at(center,Y-380*q*(1-q)- (j?146*4*(j/1.3)*(1-j/1.3):0),.9,()=>{
-   if(ride>=0&&(w.phase==='in'?q<.25:q>.75)){at(-4,-17,.82,()=>buddy(hero,0));car(ride)}
+   if(ride>=0&&(w.phase==='in'?q<.25:q>.75)){rider()}
    else buddy(hero,q>0&&q<1?5:4*Math.sin(dist/12))
   })
  }
@@ -698,7 +724,11 @@ function waterScene(p){
 
 function rampButton(){
  if(water){
-  go.textContent=water.phase==='rest'?'↑ Продолжить':water.kind===1?'Плюх!':water.phase==='out'?'Вперёд!':'На отдых!'
+  if(water.kind===1){
+   go.textContent=puddleReady(water)?'↑ Прыгай!':water.phase==='mud'?'Плюх!':water.phase==='in'&&!water.armed?'Лужа!':'Вперёд!'
+   return
+  }
+  go.textContent=water.phase==='rest'?'↑ Продолжить':water.phase==='out'?'Вперёд!':'На отдых!'
   return
  }
  go.textContent=ramp?(ramp.spin?'★ Трюк!':ramp.x>0?'↑ Трюк':'Прыжок'):wings?'Летим!':'↑ Прыжок'
@@ -751,8 +781,57 @@ const garage=[
 ['Дракон', 'M-72 -45 H24 Q55 -77 71 -28 L62 -15 H-69Z'],
 ['Зайчик', 'M-64 -18 Q-51 -53 -3 -34 Q63 -69 73 -16Z'],
 ['Улитка', 'M-76 -16 Q-51 -44 30 -40 Q68 -65 70 -17Z'],
-['Корона', 'M-74 -56 Q0 -10 69 -56 L61 -17 H-58Z']
+['Корона', 'M-74 -56 Q0 -10 69 -56 L61 -17 H-58Z'],
+['Джип','M-69 -52 H32 L40 -43 H71 V-15 H-69Z'],
+['Автодом','M-76 -82 H-26 V-42 H34 V-62 H56 L74 -35 V-14 H-76Z'],
+...['Скейтборд','Ролики','Летающий скейт','Лыжи с колёсиками','Сигвей','Моноколесо','Пого-стик'].map(name=>[name])
 ]
+let road=null,jumpRate=1
+function gear(id,color){
+ const wheel=(a,r)=>{oval(a,-r,r,r,ink);oval(a,-r,r*.61,r*.61,white);oval(a,-r,r*.32,r*.32,color)}
+ if(id===27||id===29){
+  if(id===27){wheel(-38,9);wheel(38,9)}
+  else for(let a of [-38,0,38]){
+   oval(a,-5,16,5,'#77faff');oval(a,-6,9,3,white)
+  }
+  path('M-65 -32 Q-54 -22 -40 -22 H40 Q54 -22 65 -32 Q66 -10 40 -10 H-40 Q-66 -10 -65 -32Z',color,ink,4)
+  box(-29,-19,58,5,2,id===29?'#75ffff':gold)
+ }else if(id===28){
+  for(let a of [-23,17]){
+   for(let b of [-12,0,12])wheel(a+b,6)
+   box(a-17,-27,34,17,7,color,ink)
+   box(a-17,-36,20,17,5,color,ink)
+   box(a-14,-29,14,4,2,white)
+  }
+ }else if(id===30){
+  for(let a of [-12,12])at(a,a<0?-6:0,1,()=>{
+   wheel(-55,7);wheel(55,7)
+   path('M-67 -21 H51 Q68 -21 71 -35 Q76 -9 52 -10 H-67Z',color,ink)
+   box(-35,-19,62,4,2,gold)
+  })
+ }else if(id===31){
+  box(32,-80,9,64,4,color,ink);box(12,-85,49,10,5,ink)
+  box(-39,-26,86,12,6,color,ink);wheel(9,21)
+ }else if(id===32){
+  wheel(0,25);box(-34,-24,68,9,4,color,ink);oval(0,-25,14,14,color,ink);star(0,-25,.8,gold)
+ }else{
+  box(-6,-86,12,80,5,color,ink);box(-26,-88,52,10,5,ink)
+  box(-33,-39,66,9,4,color,ink)
+  for(let b=-28;b<-8;b+=6)box(-10,b,20,5,2,gold,ink,1)
+  box(-12,-9,24,9,4,ink)
+ }
+}
+function rider(){
+ const rise=ride===33?34:ride===28?25:17
+ at(-4,-rise,.82,()=>buddy(hero,0));car(ride)
+}
+function transportStar(a,b,id,paint){
+ at(a,b+4*Math.sin(t*5),1,()=>{
+  oval(0,0,40,40,'#ffec8a',white,4)
+  star(0,-2,2.95,gold)
+  at(0,17,id>=27?.56:.47,()=>car(id,true,paint))
+ })
+}
 let deck=[],previous=-1,drop=-1,ride=-1,ridesLeft=0,queued=-1,firstDrop=0
 function drawCarId(){
  if(!deck.length){
@@ -766,9 +845,14 @@ function drawCarId(){
  }
  return previous=deck.pop()
 }
-function car(id,icon=false){
- const [,body]=garage[id],color=icon?dropPaint:ridePaint,big=id===7||id===10,r=big?22:id===1?18:15
- if(icon){
+function car(id,icon=false,paint=dropPaint){
+ const [,body]=garage[id],color=id===25?"#f33238":icon?paint:ridePaint,big=id===25||id===7||id===10,r=big?22:id===1?18:15
+ if(id>=27)return gear(id,color)
+ if(id===25){
+  box(-62,-83,9,39,3,ink);box(-62,-84,48,8,4,ink)
+  path('M28 -50 L19 -79 H28 L38 -50Z','#a0ecff',ink)
+  oval(-70,-50,17,20,ink);oval(-70,-50,10,12,white);oval(-70,-50,6,7,color)
+ }else if(icon&&id!==26){
   path('M-42 -29 L-23 -67 Q-18 -74 12 -72 L41 -30Z','#91e9ff',ink,5)
   box(-7,-70,6,36,2,ink)
  }
@@ -779,7 +863,11 @@ function car(id,icon=false){
   path('M-54 -88 L-84 -76 -54 -64Z',ink);star(-63,-76,.4,gold)
  }
  path(body,color,ink,4)
- details(id,color)
+ if(id===26){
+  box(-69,-74,36,23,5,'#a4efff',ink);box(-53,-74,4,23,1,white)
+  path('M41 -55 H53 L64 -36 H41Z','#a4efff',ink)
+  box(-73,-39,97,7,3,white)
+ }else if(id<25)details(id,color)
  if(id===1||id===5)box(-66,-46,32,8,3,ink)
  if(id===2)for(let k=-3;k<3;k++)box(k*8,-31+(k%2?7:0),8,7,0,ink)
  if(id===3){
@@ -806,6 +894,8 @@ function landCar(){
 
 function resetObstacle(){
  if(n===0){firstDrop=Math.floor(Math.random()*4);rampSlot=1+Math.floor(Math.random()*9);waterSlot=rampSlot===2?8:rampSlot===8?2:Math.random()<.5?2:8;stuntGlow=0}
+ // Leave two full obstacles for each pickup before the next one.
+ road=n===firstDrop+3?{id:27+Math.floor(Math.random()*7),gap:195+Math.random()*95,paint:paints[Math.floor(Math.random()*paints.length)]}:null
  drop=n===firstDrop||n===7?drawCarId():-1
  if(drop>=0)dropPaint=paints[Math.floor(Math.random()*paints.length)]
  x=entry();crossing=false;flip=false;taken=false}
@@ -832,11 +922,16 @@ function act(){
   state='run'
   if(water?.phase==='rest')leaveWater()
  }
- else if(water){if(water.phase==='rest')leaveWater()}
+ else if(water){
+  if(water.phase==='rest')leaveWater()
+  else if(puddleReady(water)){water.armed=true;rampButton()}
+ }
  else if(ramp){
   if(ramp.x>0&&!ramp.spin){ramp.spin=Math.random()<.5?1:-1;rampButton()}
  }
- else if(!j&&!wings){j=.001;sound(.87)}
+ else if(!j&&!wings){// At 210 units/s a normal jump covers 273 units. Allow a short running stride after landing.
+ jumpRate=x<=410?Math.min(1,136.5/x):1
+ j=.001;sound(.87)}
 }
 go.onclick=act
 let hero=0
@@ -911,16 +1006,20 @@ function update(dt){
  stuntGlow=Math.max(0,stuntGlow-dt)
  spark=Math.max(0,spark-dt)
  alt=Math.max(0,Math.min(1,alt+(wings&&!ramp?1:-1)*dt*3))
- if(j){j+=dt;if(j>=1.3){j=0;landCar()}}
+ if(j){j+=dt*(j<.65?jumpRate:1);if(j>=1.3){j=0;landCar()}}
  if(water){swim(dt);return}
  if(ramp){advanceRamp(dt);return}
  let dx=travel(x)*dt
  if(!crossing&&x-dx<=102){
  if(wings)crossing=true
- else if(j&&j<.34){crossing=true;flip=Math.random()<.2}
+ else if(j){crossing=true;flip=Math.random()<.2}
  else dx=Math.max(0,x-102)
  }
  x-=dx;dist+=dx
+ if(road&&x<=road.gap+20){
+  ride=road.id;ridePaint=road.paint;ridesLeft=2;road=null
+  spark=.5;earn(1);sound(.72,1.14)
+ }
  if(crossing&&!taken&&x<=24&&(j||wings)){
  taken=true;spark=.5;earn(1);sound(1.65)
  if(drop>=0){queued=drop;nextPaint=dropPaint}
@@ -944,6 +1043,8 @@ function draw(ms){
  c.lineJoin='round';c.lineCap='round';scene()
  let intro=state==='intro',win=state==='win',p=runnerX()
  let lift=alt?alt*(142+8*Math.sin(t*5)):j?146*4*(j/1.3)*(1-j/1.3):0
+ if(ride===29)lift+=16+4*Math.sin(t*6)
+ if(ride===33&&!j&&!alt&&!ramp)lift+=32*Math.abs(Math.sin(dist/32))
  let wait=!wings&&x<=102.01&&!crossing&&!j
  let scale=intro?Math.min(1.55,H/480):win?1.12:.9
  let tilt=0
@@ -961,23 +1062,18 @@ function draw(ms){
   }
   if(ride>=0){
    if(alt)at(17,10,.94,()=>{c.scale(-1,1);feather()})
-   at(-4,-17,.82,()=>buddy(hero,0))
-   car(ride)
+   rider()
    if(alt)at(-5,17,.95,feather)
   }else buddy(hero,j||alt||(ramp&&ramp.x<=0)?5:!wait?4*Math.sin(dist/12):0)
   if(alt&&ride<0)feather()
  })
  } if(!choosing()&&!ramp&&!water){
  let a=intro?W/2+92:p+x
+ if(road)transportStar(a-road.gap,Y-66-142*alt,road.id,road.paint)
  if(!taken){
  oval(a,Y-195,26,26,'#fff5b677')
- if(drop>=0){
-  at(a,Y-195+4*Math.sin(t*5),1,()=>{
-   oval(0,0,40,40,'#ffec8a',white,4)
-   star(0,-2,2.95,gold)
-   at(0,17,.47,()=>car(drop,true))
-  })
- }else star(a,Y-195+4*Math.sin(t*5),1.65,gold)
+ if(drop>=0)transportStar(a,Y-195,drop,dropPaint)
+ else star(a,Y-195+4*Math.sin(t*5),1.65,gold)
  }
  if(spark>0){
  for(let q=0;q<7;q++)star(p+Math.sin(q*.898)*(1-spark)*70,Y-204+Math.cos(q*.898)*(1-spark)*70,spark*1.6,gold)
@@ -1014,7 +1110,7 @@ function draw(ms){
  star(W/2+75,28,1,gold);label(total,W/2+119,29,18)
  c.restore()
  if(water)label(waters[water.kind],W/2,126,23,white,ink)
- if(ridesLeft&&!water)label(garage[ride][0]+' × '+ridesLeft,W/2-(wings?82:0),125,21,white,ink)
+ if(ridesLeft&&!water)label(garage[ride][0]+' × '+ridesLeft,W/2-(wings?62:0),125,garage[ride][0].length>12?16:21,white,ink)
  if(wings&&!ramp)label('Крылья × '+wings,W/2+(ridesLeft?96:0),126,22,white,ink)
  label('Уровень '+level,W/2-128,77,20)
  for(let i=0;i<10;i++)star(W/2-43+i*25,76,.99,i<n+Number(taken)?gold:'#cee7f6')
@@ -1026,7 +1122,7 @@ function draw(ms){
    label('+3',-16,1,26);star(22,0,1.27,gold)
   })
  }
- if(wait||state==='pause'){
+ if(wait||puddleReady(water)||state==='pause'){
  let msg=state==='pause'?'Продолжить ▶':'Прыгай! ↑'
  const promptY=ridesLeft?Math.max(145,H*.29):H*.29
  box(W/2-112,promptY,224,54,27,white)
@@ -1037,6 +1133,7 @@ function draw(ms){
 }
 requestAnimationFrame(draw)
 </script></html>
+
 
 
 
