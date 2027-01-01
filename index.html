@@ -172,7 +172,160 @@ if(muteButton){
  muteButton.onclick=()=>{muted=!muted;showMute();sound(1);muteButton.blur()
  try{localStorage.setItem('dyno.quiet',muted?'1':'0')}catch{}}
 }
+const regions=[
+ ['Грибная поляна','#54c8bc','#fff2a1','#49a888','#bce968','#5ba963'],
+ ['Пески фараона','#599dee','#fff1ac','#e79e58','#ffdb83','#e5ac5c'],
+ ['Радужное небо','#658af5','#ffd1ef','#ccb6ff','#fffaff','#adcaff'],
+ ['Подводный мир','#63eee4','#156bc1','#176eab','#ffd89d','#d5a77b'],
+ ['Долина замков','#a48df2','#ffe8d9','#9488d7','#98dfaa','#53bca7'],
+ ['Бамбуковый лес','#62c99b','#efffba','#529c73','#c4e67e','#639956'],
+ ['Огни города','#253e88','#f696ae','#535d9c','#8298ca','#475889'],
+ ['Мир игрушек','#63c7ff','#fff5ca','#98cbf5','#ffdf7b','#f2a765'],
+ ['Тихая гавань','#359ddb','#ffcf98','#3d9bb7','#f5d399','#c99462'],
+ ['Осенний парк','#80caf0','#ffe6ab','#dd9255','#ffce63','#ce7d47'],
+ ['Край вулканов','#84437e','#ffad60','#984766','#69517b','#453761'],
+ ['Долина мельниц','#85d3fc','#fffac9','#9cc662','#ccec80','#8db351'],
+ ['Планета колец','#29245a','#ae65c3','#654294','#b399df','#7965b8'],
+ ['Вишнёвый сад','#fc96b6','#fff0d4','#c68ab2','#ffdae3','#df95ac'],
+ ['Северное сияние','#12376d','#49dbba','#357fac','#defdff','#81cde0']
+]
+worlds.push(...regions.map(r=>r[0]))
+function landmark(w,i){
+ const odd=i%2,red='#ef6059',cream='#fff1cb',wood='#895352',blue='#3972ae'
+ switch(w){
+ case 5:
+  box(-17,-83,34,88,16,cream)
+  path('M-65 -66 Q-54 -153 0 -151 Q54 -153 65 -66 Q0 -53 -65 -66',odd?'#bd71e5':red)
+  for(const [x,y] of [[-31,-98],[0,-126],[29,-89]])oval(x,y,10,10,cream)
+  break
+ case 6:
+  path('M-130 0 L12 -156 128 0Z','#fabe66')
+  path('M12 -156 L128 0 H46Z','#c97c46')
+  path('M-16 -125 L12 -156 35 -125Z','#fff2a1')
+  break
+ case 7:
+  for(const [k,col] of [red,gold,'#72daae','#5995ef','#bf75ea'].entries()){
+   c.beginPath();c.arc(0,-24,117-k*14,Math.PI,2*Math.PI);paint(null,col,15)
+  }
+  for(let x of [-106,106])for(let a of [-30,0,30])oval(x+a,-27,32,a?26:44,white)
+  break
+ case 8:
+  at(0,0,1,()=>{
+   c.rotate(.05*Math.sin(t+i))
+   path('M0 0 V-135 M0 -54 Q-49 -54 -49 -94 M0 -82 Q44 -82 44 -122 M-25 -60 V-119',null,odd?'#ed83bd':'#ff967d',16)
+  })
+  for(let k=0;k<4;k++)oval(56+8*Math.sin(t+k),-(k*60+t*22)%240,6+k,6+k,null,'#ffffffaa',2)
+  break
+ case 9:
+  box(-57,-95,114,99,4,cream)
+  for(let x of [-55,0,55])at(x,x?0:-38,1,()=>{
+   box(-22,-123,44,130,4,x?'#ffd3ac':cream)
+   path('M-31 -119 L0 -181 31 -119Z',odd?blue:'#b75998')
+   box(-6,-105,12,23,6,blue)
+   path('M0 -180 v-21 l26 9 -26 9',red)
+  })
+  box(-15,-45,30,50,14,wood)
+  break
+ case 10:
+  for(let a of [-1,0,1])at(a*37,0,1,()=>{
+   c.rotate(.12*a)
+   for(let k=0;k<4;k++){
+    box(-9,-54*(k+1),18,53,5,a?'#22876d':'#3aa561')
+    at(0,-52*(k+1),1,()=>{c.scale(k%2?-1:1,1);path('M0 0 Q23 -40 57 -25 Q36 -3 0 0','#18785d')})
+   }
+  })
+  break
+ case 11:
+  for(let k=0;k<3;k++){
+   let x=k*67-99,h=94+((i*3+k*7)%6)*21
+   box(x,-h,62,h+8,6,k===1?'#354479':'#494c89')
+   for(let b=18;b<h;b+=24)for(let a=9;a<57;a+=18)box(x+a,-b,9,12,2,(a+b+i)%5<2?'#ffe997':'#7781bb')
+  }
+  break
+ case 12:
+  for(let k=0;k<3;k++)for(let a=0;a<3-k;a++)at((a-1+k*.5)*53,-k*51,1,()=>{
+   box(-25,-51,50,50,7,[red,blue,'#72c889',gold][(i+k+a)%4],white,3)
+   star(0,-27,1.3,white)
+  })
+  break
+ case 13:
+  at(0,Math.sin(t+i)*4-13,1,()=>{
+   path('M-91 -19 H91 L61 10 H-59Z',odd?blue:red)
+   box(-6,-172,6,156,3,wood)
+   path('M-12 -159 L-80 -29 H-12Z',cream)
+   path('M6 -142 Q66 -112 76 -29 H6Z',white)
+   path('M0 -171 L39 -159 0 -149Z',red)
+  })
+  break
+ case 14:case 18:
+  path('M0 0 V-120 M0 -38 L-46 -91 M0 -64 L48 -109',null,wood,12)
+  for(let a of [-1,1,0])oval(a*44,a?-107:-147,49,53,w===14?(a?odd?red:'#ed882f':gold):(a?'#ffabcd':'#ffe0ec'))
+  for(let k=0;k<10;k++)oval(k*19-92+Math.sin(k+t)*14,-210+(t*31+k*49)%210,5,3,w===14?gold:'#fff1f4')
+  break
+ case 15:
+  path('M-126 0 L-29 -134 H29 L126 0Z','#613e68')
+  path('M-47 -109 L-29 -135 H29 L60 -92 24 -106 29 -68 -10 -110 -25 -86 -20 -117Z','#ff7841')
+  oval(0,-132,30,6,gold)
+  for(let k=0;k<4;k++){let a=(t*.45+k*.25)%1;oval(22*Math.sin(5*a),-145-a*73,10+18*a,10+15*a,'#ffd9d14d')}
+  break
+ case 16:
+  path('M-41 0 L-23 -123 H23 L41 0Z',cream)
+  path('M-33 -119 L0 -151 33 -119Z',red)
+  box(-11,-37,22,44,10,wood)
+  at(0,-107,1,()=>{
+   c.rotate(t*.65+i)
+   for(let a=0;a<4;a++){c.rotate(Math.PI/2);path('M0 0 V-82 H22 L10 -25 0 -20',white,wood,3)}
+   oval(0,0,10,10,red)
+  })
+  break
+ case 17:
+  at(0,-116+9*Math.sin(t+i),1,()=>{
+   c.rotate(-.27)
+   oval(0,0,60,60,odd?'#ed8eca':'#7396ee')
+   oval(15,-26,13,9,'#ffffff52')
+   oval(0,0,98,17,null,odd?gold:'#7df7dc',10)
+   oval(-76,-69,14,14,cream)
+  })
+  break
+ case 19:
+  path('M-109 0 L-30 -154 0 -98 35 -179 119 0Z','#42699d')
+  path('M-67 -83 L-30 -154 0 -98 35 -179 78 -86 38 -111 20 -65 -16 -101 -29 -82 -41 -106Z','#c7f7ff')
+  break
+ }
+}
+function newLandscape(w){
+ const [,top,bottom,hills,ground,edge]=regions[w-5]
+ const sky=c.createLinearGradient(0,0,0,Y)
+ sky.addColorStop(0,top);sky.addColorStop(1,bottom);c.fillStyle=sky;c.fillRect(0,0,W,H)
+ if([11,17,19].includes(w)){
+  for(let k=0;k<44;k++)star(k*163%W,k*79%Y,.19+.1*Math.sin(t+k),white)
+ }else if(w!==8)oval(W*.77,Y*.34,46,46,'#fff2bb')
+ if(w===19)for(let k=0;k<3;k++){
+  c.beginPath()
+  for(let x=0;x<W+12;x+=12)c.lineTo(x,Y*.42+Math.sin(x*.013+t*.6+k*.4)*50+k*26)
+  paint(null,['#6dffb861','#82e8ff66','#c8abff66'][k],32)
+ }
+ for(let i=0;i<W/260+2;i++)oval(i*260-dist*.06%260,Y-34,180,93,hills)
+ const space=w===7?302:228
+ for(let i=0;i<W/space+2;i++){
+  const index=i+Math.floor(dist*.18/space)
+  at(i*space-dist*.18%space,Y-39,.78+(index%3)*.1,()=>landmark(w,index))
+ }
+ box(0,Y-42,W,H,0,ground);box(0,Y+4,W,H,0,edge)
+ for(let i=0;i<W/90+2;i++){
+  let a=i*90-dist%90
+  oval(a,Y+1,49,13,ground);oval(a,Y+33,17,4,'#ffffff55')
+ }
+}
+
+function obstacleType(position,l=level){
+ const route=(l-1)%(worlds.length*5)
+ let type=route%3
+ for(let k=0;k<position;k++)type=(type+1+((route>>k)&1))%3
+ return type
+}
 function landscape(w){
+ if(w>=5)return newLandscape(w)
  const [top,bottom,hills,ground,edge]=[
  [],['#60ccff','#fff3b7','#6eca99','#bff47a','#75cb68'],
  ['#ff9572','#ffec99','#39c8cd','#ffe094','#efaf59'],
@@ -462,7 +615,7 @@ function draw(ms){
  label('+1',p,Y-260+spark*55,26,gold,ink)
  }
  oval(a,Y,35,6,'#73bcdb66')
- at(a,Y,intro?1.35:1,()=>obstacle(intro?1:(n+level-1)%3))
+ at(a,Y,intro?1.35:1,()=>obstacle(obstacleType(n)))
  }
  if(choosing()){
  if(heroMenu)heroMenu.hidden=true
