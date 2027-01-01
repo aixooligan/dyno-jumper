@@ -255,7 +255,7 @@ const garage=[
  ['Полиция','#4487f7','M-70 -39 H-34 L-20 -33 H25 L36 -44 68 -34 V-15 H-70Z'],
  ['Пират','#b66c43','M-73 -55 L-25 -33 H26 L73 -52 Q68 -22 44 -12 H-46Z']
 ]
-let deck=[],previous=-1,drop=-1,ride=-1,ridesLeft=0,queued=-1
+let deck=[],previous=-1,drop=-1,ride=-1,ridesLeft=0,queued=-1,firstDrop=0
 function drawCarId(){
  if(!deck.length){
   deck=garage.map((_,i)=>i)
@@ -305,7 +305,8 @@ function landCar(){
 }
 
 function resetObstacle(){
- drop=n===0||n===7?drawCarId():-1
+ if(n===0)firstDrop=Math.floor(Math.random()*4)
+ drop=n===firstDrop||n===7?drawCarId():-1
  x=Math.min(W*.78,570);crossing=false;flip=false;taken=false}
 const heroMenu=document.getElementById?.('heroes')
 function pickHero(){
@@ -418,6 +419,7 @@ function update(dt){
  n++
  if(wings&&!--wings)go.textContent='↑ Прыжок'
  if(n===4){wings=3;j=0;alt=1;go.textContent='Летим!';sound(1.15,1.8)}
+ if(!j)landCar()
  if(n===10){ride=-1;giftTime=t;bonus=3+Math.floor(Math.random()*6);earn(bonus);sound(1,1.32,1.75);saveLevel(level+1);state='win';go.textContent='Дальше ▶';j=0}
  else resetObstacle()
  }
@@ -436,10 +438,12 @@ function draw(ms){
    c.translate(0,-65);c.rotate(2*Math.PI*u*u*(3-2*u));c.translate(0,65)
   }
   if(ride>=0){
+   if(alt)at(17,10,.94,()=>{c.scale(-1,1);feather()})
    at(-4,-17,.82,()=>buddy(hero,0))
    car(ride)
+   if(alt)at(-5,17,.95,feather)
   }else buddy(hero,j||wings?5:!wait?4*Math.sin(dist/12):0)
-  if(alt)feather()
+  if(alt&&ride<0)feather()
  })
  } if(!choosing()){
  let a=intro?W/2+92:p+x
@@ -487,8 +491,8 @@ function draw(ms){
  label(worlds[world()],W/2-53,29,18)
  star(W/2+75,28,1,gold);label(total,W/2+119,29,18)
  c.restore()
- if(ridesLeft)label(garage[ride][0]+' × '+ridesLeft,W/2,125,21,white,ink)
- if(wings)label('Крылья × '+wings,W/2,126,22,white,ink)
+ if(ridesLeft)label(garage[ride][0]+' × '+ridesLeft,W/2-(wings?82:0),125,21,white,ink)
+ if(wings)label('Крылья × '+wings,W/2+(ridesLeft?96:0),126,22,white,ink)
  label('Уровень '+level,W/2-128,77,20)
  for(let i=0;i<10;i++)star(W/2-43+i*25,76,.99,i<n+Number(taken)?gold:'#cee7f6')
  c.restore()
