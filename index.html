@@ -86,7 +86,12 @@ if(inTelegram){
 function resize(){
  let w=game.clientWidth,h=game.clientHeight,r=Math.min(devicePixelRatio,2),s=Math.min(w/440,h/560)
  game.width=w*r;game.height=h*r;c.setTransform(s*r,0,0,s*r,0,0)
+ const wideChange=W&&W<=H&&w>h
  W=w/s;H=h/s;Y=H*.735
+ if(wideChange&&n<10&&state!=='intro'&&!crossing&&x>180&&!j){
+  x=entry()
+  if(ramp&&ramp.x>265)ramp.x=x+165
+ }
 }
 onresize=resize;resize()
 c.lineJoin='round'
@@ -127,7 +132,105 @@ function dino(step,mini=false){
  oval(-63,-105,12,12,white,ink)
  }
 }
+const obstacleColors=['#ed505d','#ff963c','#b579ef','#35bfd6','#fb83bb','#6ac655']
+function newObstacle(id){
+ const col=obstacleColors[(level+3*n+id)%6],cream='#fff0c4',brown='#ac613e',leaf='#49b876',pink='#ff7e9b'
+ function face(y,a=0){
+  for(let k of [-7,7])oval(a+k,y,2.4,3.3,ink)
+  path('M'+(a-4)+' '+(y+6)+' q4 5 8 0',null,ink,2)
+ }
+ function petals(y,r,count,color){
+  for(let i=0;i<count;i++)at(0,y,1,()=>{c.rotate(2*Math.PI*i/count);oval(0,-r,r*.53,r*.72,color,ink,2)})
+ }
+ function stem(){
+  box(-3,-40,6,40,3,leaf,ink,2)
+  path('M0 -3 Q-24 -2 -23 -20 Q-7 -21 0 -3 Q6 -24 23 -19 Q20 -2 0 -3',leaf,ink,2)
+ }
+ switch(id){
+ case 3: // Гриб
+  box(-16,-37,32,37,12,cream,ink);face(-18)
+  path('M-34 -30 C-33 -72 33 -72 34 -30 Q0 -22 -34 -30Z',col,ink)
+  for(let [a,b] of [[-18,-40],[0,-51],[18,-39]])oval(a,b,5,5,white)
+  break
+ case 4: // Цветок
+  stem();petals(-39,17,7,col);oval(0,-39,15,15,gold,ink);face(-42);break
+ case 5: // Улитка
+  box(-34,-17,66,17,9,'#a9dc5a',ink)
+  for(let a of [-32,-19]){box(a,-37,3,25,1,ink);oval(a,-37,6,7,white,ink,2);oval(a-1,-37,3,3,ink)}
+  oval(10,-29,24,24,col,ink)
+  path('M10 -28 C6 -37 -1 -26 6 -21 S28 -25 22 -36 S-6 -46 -6 -24',null,cream,4);break
+ case 6: // Лягушка
+  for(let a of [-22,22])oval(a,-10,13,9,leaf,ink)
+  oval(0,-21,27,19,'#95df58',ink)
+  for(let a of [-14,14]){oval(a,-39,12,12,white,ink);oval(a,-38,5,6,ink)}
+  path('M-13 -21 Q0 -8 13 -21',null,ink);break
+ case 7: // Ёж
+  path('M-29 -8 L-33 -31 -21 -28 -18 -46 -8 -40 0 -54 8 -40 24 -46 23 -32 36 -30 29 -15 34 -7Z',brown,ink)
+  oval(-8,-16,23,15,cream,ink);oval(-32,-13,6,5,ink);face(-20,-10);break
+ case 8: // Мяч
+  oval(0,-28,28,28,col,ink)
+  path('M-26 -34 Q0 -17 22 -44 M-8 -54 Q13 -30 -4 -2',null,white,5)
+  oval(0,-28,8,8,gold,ink,2);break
+ case 9: // Пенёк
+  path('M-34 -1 L-23 -16 -22 -45 H22 L24 -15 35 -1Z',brown,ink)
+  oval(0,-44,23,8,cream,ink);oval(0,-44,13,4,null,brown,2)
+  face(-25);path('M12 -51 Q11 -69 31 -62 Q29 -48 12 -51',leaf,ink,2);break
+ case 10: // Краб
+  for(let a of [-1,1])at(0,0,1,()=>{
+   c.scale(a,1);path('M12 -2 L17 -14 28 -4 M19 -18 L31 -33',null,ink,4)
+   path('M31 -29 Q12 -35 24 -50 L32 -41 39 -48 Q48 -33 31 -29','#fa6152',ink,2)
+  })
+  oval(0,-19,23,15,'#ff795a',ink);face(-24);break
+ case 11: // Утёнок
+  oval(5,-16,25,15,gold,ink);oval(-11,-37,18,18,gold,ink)
+  oval(-29,-32,10,5,'#ff9022',ink,2);oval(-16,-41,3,4,ink);oval(12,-18,12,8,cream,'#ec9826',2);break
+ case 12: // Тыква
+  path('M-4 -38 Q-8 -54 4 -60 L10 -55 5 -40',leaf,ink)
+  for(let a of [-16,16,0])oval(a,-23,16,22,a?'#fb7625':'#ffaf31',ink,2)
+  face(-27);break
+ case 13: // Снеговик
+  oval(0,-18,23,18,white,ink);oval(0,-43,18,16,white,ink)
+  box(-21,-33,42,8,4,col,ink,2);face(-48);path('M0 -45 l-13 4 13 1Z','#f80')
+  oval(0,-15,3,3,ink);break
+ case 14: // Кубик
+  box(-27,-54,54,54,9,col,ink)
+  box(-21,-48,42,42,6,null,white,3);star(0,-28,1.3,gold);break
+ case 15: // Яблоко
+  path('M0 -42 L5 -63',null,brown,5)
+  path('M4 -51 Q13 -70 27 -61 Q23 -48 4 -51',leaf,ink)
+  path('M0 -45 C-41 -63 -34 9 0 -3 C34 9 41 -63 0 -45Z','#ff5366',ink)
+  oval(-15,-34,5,7,'#ffb3af');face(-26);break
+ case 16: // Осьминог
+  for(let a of [-24,-8,8,24])oval(a,-8,10,8,col,ink,2)
+  oval(0,-30,26,25,col,ink);face(-33);oval(-13,-45,6,3,white);break
+ case 17: // Замок из песка
+  for(let a of [-20,20,0])at(a,a?0:-14,.9,()=>path('M-15 0 L-12 -42 H-6 V-34 H6 V-42 H12 L15 0Z','#ffd585',ink))
+  box(-9,-25,18,25,6,brown,ink,2);path('M0 -49 v-18 l19 7 -19 6',col,ink,2);break
+ case 18: // Китёнок
+  path('M16 -21 Q36 -20 26 -41 Q38 -43 39 -33 Q49 -37 47 -26 Q37 -21 27 -9Z','#5cc6ef',ink)
+  oval(-5,-21,28,20,'#5cc6ef',ink);face(-23,-13)
+  path('M-9 -44 Q-12 -62 -22 -55 M-9 -44 Q-5 -64 4 -57',null,'#3ab9ef',5);break
+ case 19: // Робот
+  box(-3,-59,6,20,2,ink);oval(0,-59,5,5,col,ink)
+  box(-20,-24,40,24,5,col,ink);box(-27,-48,54,32,8,'#afdcf9',ink)
+  box(-20,-42,40,20,6,ink);for(let a of [-9,9])oval(a,-32,4,5,'#74ffcd');break
+ case 20: // Пчёлка
+  for(let a of [-11,11])oval(a,-43,11,15,'#e1fbff',ink)
+  oval(0,-21,29,20,gold,ink);face(-24,-12)
+  path('M3 -39 Q10 -21 3 -3 M15 -36 Q22 -21 15 -7',null,ink,6);break
+ case 21: // Кекс
+  path('M-24 -32 H24 L17 -1 H-17Z',col,ink)
+  path('M-26 -30 Q-33 -40 -18 -43 Q-18 -51 -7 -50 Q-9 -62 5 -62 Q18 -56 17 -46 Q36 -40 26 -30Z',cream,ink)
+  oval(4,-62,6,6,pink,ink,2);face(-19);break
+ case 22: // Божья коровка
+  oval(0,-21,30,20,'#ff474d',ink)
+  for(let a of [-7,13])for(let b of [-30,-13])oval(a,b,5,5,ink)
+  oval(-24,-16,14,14,ink);oval(-29,-20,5,6,white);oval(-30,-20,2,3,ink);break
+ }
+}
+
 function obstacle(type){
+ if(type>=3)return newObstacle(type)
  if(type===2){at(0,0,.49,()=>{c.scale(-1,1);dino(0,true)});return}
  if(type===1){
  for(let a of [-13,12])box(a,-15,12,15,6,'#abdc52',ink)
@@ -320,9 +423,13 @@ function newLandscape(w){
 
 function obstacleType(position,l=level){
  const route=(l-1)%(worlds.length*5)
- let type=route%3
- for(let k=0;k<position;k++)type=(type+1+((route>>k)&1))%3
- return type
+ const stride=[7,11,5,13,9][Math.floor(route/23)]
+ return (route*17+position*stride)%23
+}
+function runnerX(){return Math.min(W*.24,220)}
+function entry(){return W-runnerX()+52}
+function travel(distance){
+ return 210+Math.max(0,distance-365)*.85
 }
 function landscape(w){
  if(w>=5)return newLandscape(w)
@@ -455,7 +562,7 @@ function details(id,color){
   star(-48,-55,.85,white);break
  }
 }
-let ramp=null,trickSample
+let ramp=null,trickSample,rampSlot=0,stuntGlow=0
 function trickSound(){
  if(muted)return
  try{
@@ -474,9 +581,13 @@ function rampButton(){
 }
 function advanceRamp(dt){
  let old=ramp.x
- ramp.x-=210*dt;dist+=210*dt
+ const move=travel(ramp.x)*dt
+ ramp.x-=move;dist+=move
  if(old>0&&ramp.x<=0){if(ramp.spin)trickSound();rampButton()}
- if(ramp.x<=-(ramp.spin?234:155)){ramp=null;rampButton()}
+ if(ramp.x<=-(ramp.spin?234:155)){
+  if(ramp.spin){earn(3);stuntGlow=1.1;sound(1.45,1.85)}
+  ramp=null;x=entry();rampButton()
+ }
 }
 function rampPose(p){
  let d=ramp.x,u=Math.min(1,-d/(ramp.spin?234:155))
@@ -570,10 +681,10 @@ function landCar(){
 }
 
 function resetObstacle(){
- if(n===0)firstDrop=Math.floor(Math.random()*4)
+ if(n===0){firstDrop=Math.floor(Math.random()*4);rampSlot=1+Math.floor(Math.random()*9);stuntGlow=0}
  drop=n===firstDrop||n===7?drawCarId():-1
  if(drop>=0)dropPaint=paints[Math.floor(Math.random()*paints.length)]
- x=Math.min(W*.78,570);crossing=false;flip=false;taken=false}
+ x=entry();crossing=false;flip=false;taken=false}
 const heroMenu=document.getElementById?.('heroes')
 function pickHero(){
  if(state!=='run'&&state!=='pause')return
@@ -669,11 +780,12 @@ onkeydown=e=>{
 document.onvisibilitychange=()=>{if(document.hidden&&state==='run')state='pause';last=0}
 function update(dt){
  if(state!=='run')return
+ stuntGlow=Math.max(0,stuntGlow-dt)
  spark=Math.max(0,spark-dt)
- alt=Math.max(0,Math.min(1,alt+(wings?1:-1)*dt*3))
+ alt=Math.max(0,Math.min(1,alt+(wings&&!ramp?1:-1)*dt*3))
  if(j){j+=dt;if(j>=1.3){j=0;landCar()}}
  if(ramp){advanceRamp(dt);return}
- let dx=210*dt
+ let dx=travel(x)*dt
  if(!crossing&&x-dx<=102){
  if(wings)crossing=true
  else if(j&&j<.34){crossing=true;flip=Math.random()<.2}
@@ -693,14 +805,14 @@ function update(dt){
  if(n===10){ride=-1;giftTime=t;bonus=3+Math.floor(Math.random()*6);earn(bonus);sound(1,1.32,1.75);saveLevel(level+1);state='win';go.textContent='Дальше ▶';j=0}
  else{
   resetObstacle()
-  if(n===3){ramp={x:Math.min(W*.74,460),spin:0};rampButton()}
+  if(n===rampSlot){ramp={x:entry()+165,spin:0};rampButton()}
  }
  }
 }
 function draw(ms){
  let dt=last?Math.min(.04,(ms-last)/1000):0;last=ms;t+=dt;update(dt)
  c.lineJoin='round';c.lineCap='round';scene()
- let intro=state==='intro',win=state==='win',p=intro?W/2-76:win?W/2:Math.min(W*.24,220)
+ let intro=state==='intro',win=state==='win',p=runnerX()
  let lift=alt?alt*(142+8*Math.sin(t*5)):j?146*4*(j/1.3)*(1-j/1.3):0
  let wait=!wings&&x<=102.01&&!crossing&&!j
  let scale=intro?Math.min(1.55,H/480):win?1.12:.9
@@ -721,7 +833,7 @@ function draw(ms){
    at(-4,-17,.82,()=>buddy(hero,0))
    car(ride)
    if(alt)at(-5,17,.95,feather)
-  }else buddy(hero,j||wings||(ramp&&ramp.x<=0)?5:!wait?4*Math.sin(dist/12):0)
+  }else buddy(hero,j||alt||(ramp&&ramp.x<=0)?5:!wait?4*Math.sin(dist/12):0)
   if(alt&&ride<0)feather()
  })
  } if(!choosing()&&!ramp){
@@ -771,10 +883,17 @@ function draw(ms){
  star(W/2+75,28,1,gold);label(total,W/2+119,29,18)
  c.restore()
  if(ridesLeft)label(garage[ride][0]+' × '+ridesLeft,W/2-(wings?82:0),125,21,white,ink)
- if(wings)label('Крылья × '+wings,W/2+(ridesLeft?96:0),126,22,white,ink)
+ if(wings&&!ramp)label('Крылья × '+wings,W/2+(ridesLeft?96:0),126,22,white,ink)
  label('Уровень '+level,W/2-128,77,20)
  for(let i=0;i<10;i++)star(W/2-43+i*25,76,.99,i<n+Number(taken)?gold:'#cee7f6')
  c.restore()
+ if(stuntGlow>0){
+  at(p,Y-206-32*(1.1-stuntGlow),1,()=>{
+   c.globalAlpha=Math.min(1,stuntGlow*4)
+   box(-49,-21,98,42,21,white,ink,2)
+   label('+3',-16,1,26);star(22,0,1.27,gold)
+  })
+ }
  if(wait||state==='pause'){
  let msg=state==='pause'?'Продолжить ▶':'Прыгай! ↑'
  const promptY=ridesLeft?Math.max(145,H*.29):H*.29
