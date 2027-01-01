@@ -10,7 +10,7 @@ footer button{position:static;transform:none;padding-inline:min(1.4em,6vw)}
 #heroes{top:8px;left:7px;bottom:auto;transform:none;width:40px;height:40px;background:white;color:#194469;border:0;padding:0;font:700 26px/40px Arial,sans-serif;box-shadow:0 3px #27619a44}
 @media(max-height:380px){footer{bottom:4%}footer button{padding-block:.14em}}
 </style>
-<canvas id="game" aria-label="Dyno Jumper Нажми пробел или коснись экрана для прыжка"></canvas>
+<canvas id="game" aria-label="Dyno Jumper Нажми пробел или коснись экрана до трёх раз, чтобы прыгнуть выше"></canvas>
 <button id="heroes" aria-label="Выбрать героя" hidden>↩</button>
 <footer><button id="go">▶ Играть</button></footer>
 <button id="mute"></button><script>
@@ -470,14 +470,15 @@ function feather(){
  path('M-52 -27 L-24 -14 M-40 -8 L-20 -4',null,'#9bdeff',4)
  })
 }
-function present(){
- const y=H*.14+Math.min(W/7.9,H*.134)*.78+21
- box(W/2-160,y-22,320,44,22,white)
- at(W/2-132,y+3,.75+.2*Math.abs(Math.sin((t-giftTime)*6)),()=>{
+function giftIcon(){
  box(-21,-14,42,34,4,'#eb4666')
  for(let a of [-9,9])oval(a,-21,8,6,null,gold,5)
  box(-24,-17,48,9,3,'#ff7381');box(-4,-17,8,37,2,gold)
- })
+}
+function present(){
+ const y=H*.14+Math.min(W/7.9,H*.134)*.78+21
+ box(W/2-160,y-22,320,44,22,white)
+ at(W/2-132,y+3,.75+.2*Math.abs(Math.sin((t-giftTime)*6)),giftIcon)
  label('Уровень '+level+' пройден!',W/2-11,y,19)
  label('+'+bonus,W/2+105,y,22);star(W/2+138,y,1,gold)
 }
@@ -722,6 +723,7 @@ function waterScene(p){
  }
 }
 
+const trickNames=['','Кувырок','Назад','Двойной','Двойной назад','Винт']
 function rampButton(){
  if(water){
   if(water.kind===1){
@@ -731,7 +733,7 @@ function rampButton(){
   go.textContent=water.phase==='rest'?'↑ Продолжить':water.phase==='out'?'Вперёд!':'На отдых!'
   return
  }
- go.textContent=ramp?(ramp.spin?'★ Трюк!':ramp.x>0?'↑ Трюк':'Прыжок'):wings?'Летим!':'↑ Прыжок'
+ go.textContent=ramp?(ramp.spin?trickNames[ramp.spin]:ramp.x>0?'↑ Трюк':'Прыжок'):wings?'Летим!':'↑ Прыжок'
 }
 function advanceRamp(dt){
  let old=ramp.x
@@ -753,7 +755,8 @@ function rampPose(p){
  })
  const f=Math.max(0,1-d/210)
  if(d>0)return [80*f*f,-.45*f]
- return [80*(1-u)+(ramp.spin?117:48)*4*u*(1-u),-.45*(1-u)**5+ramp.spin*2*Math.PI*u*u*(3-2*u)]
+ const angle=2*Math.PI*u*u*(3-2*u)
+ return [80*(1-u)+(ramp.spin?117:48)*4*u*(1-u),-.45*(1-u)**5+[0,1,-1,2,-2,0][ramp.spin]*angle,ramp.spin===5?Math.cos(angle):1]
 }
 
 const garage=[
@@ -786,6 +789,12 @@ const garage=[
 ['Автодом','M-76 -82 H-26 V-42 H34 V-62 H56 L74 -35 V-14 H-76Z'],
 ...['Скейтборд','Ролики','Летающий скейт','Лыжи с колёсиками','Сигвей','Моноколесо','Пого-стик'].map(name=>[name])
 ]
+let taps=0,extraLift=0,starsTaken=0,prizes=[],prize=null,sparkValue=1
+function rowGap(){return Math.min(76,Math.max(41,(Y-340)/2))}
+function rowBase(){return H<640?176:195}
+function reward(value){
+ spark=.5;sparkValue=value;earn(value)
+}
 let road=null,jumpRate=1
 function gear(id,color){
  const wheel=(a,r)=>{oval(a,-r,r,r,ink);oval(a,-r,r*.61,r*.61,white);oval(a,-r,r*.32,r*.32,color)}
@@ -826,7 +835,7 @@ function rider(){
  at(-4,-rise,.82,()=>buddy(hero,0));car(ride)
 }
 function transportStar(a,b,id,paint){
- at(a,b+4*Math.sin(t*5),1,()=>{
+ at(a,b+4*Math.sin(t*5),id===drop&&!wings?Math.min(1,(rowGap()-17)/42):1,()=>{
   oval(0,0,40,40,'#ffec8a',white,4)
   star(0,-2,2.95,gold)
   at(0,17,id>=27?.56:.47,()=>car(id,true,paint))
@@ -894,6 +903,17 @@ function landCar(){
 
 function resetObstacle(){
  if(n===0){firstDrop=Math.floor(Math.random()*4);rampSlot=1+Math.floor(Math.random()*9);waterSlot=rampSlot===2?8:rampSlot===8?2:Math.random()<.5?2:8;stuntGlow=0}
+ if(n===0){
+  extraLift=0
+  const free=Array.from({length:10},(_,i)=>i).filter(i=>i!==firstDrop+3)
+  prizes=Array(10).fill(0)
+  for(const value of [3,2,2]){
+   const slot=free.splice(Math.floor(Math.random()*free.length),1)[0]
+   prizes[slot]=value
+  }
+ }
+ prize=prizes[n]?{value:prizes[n],gap:190+Math.random()*84}:null
+ taps=starsTaken=0
  // Leave two full obstacles for each pickup before the next one.
  road=n===firstDrop+3?{id:27+Math.floor(Math.random()*7),gap:195+Math.random()*95,paint:paints[Math.floor(Math.random()*paints.length)]}:null
  drop=n===firstDrop||n===7?drawCarId():-1
@@ -927,9 +947,14 @@ function act(){
   else if(puddleReady(water)){water.armed=true;rampButton()}
  }
  else if(ramp){
-  if(ramp.x>0&&!ramp.spin){ramp.spin=Math.random()<.5?1:-1;rampButton()}
+  if(ramp.x>0&&!ramp.spin){ramp.spin=1+Math.floor(Math.random()*5);rampButton()}
  }
- else if(!j&&!wings){// At 210 units/s a normal jump covers 273 units. Allow a short running stride after landing.
+ else if(j&&taps>0&&taps<3&&x>=-38&&!wings){
+  taps++;sound(taps===2?1.18:1.48)
+ }
+ else if(!j&&!wings){
+ taps=1
+ // At 210 units/s a normal jump covers 273 units. Allow a short running stride after landing.
  jumpRate=x<=410?Math.min(1,136.5/x):1
  j=.001;sound(.87)}
 }
@@ -1006,7 +1031,13 @@ function update(dt){
  stuntGlow=Math.max(0,stuntGlow-dt)
  spark=Math.max(0,spark-dt)
  alt=Math.max(0,Math.min(1,alt+(wings&&!ramp?1:-1)*dt*3))
- if(j){j+=dt*(j<.65?jumpRate:1);if(j>=1.3){j=0;landCar()}}
+ const target=j&&!wings?Math.max(0,taps-1):0
+ extraLift+=Math.sign(target-extraLift)*Math.min(Math.abs(target-extraLift),dt*10)
+ if(!water&&!ramp&&!wings){
+  const hint=j&&taps&&taps<3&&x>=-38?'↑ Выше! ★'+(taps+1):'↑ Прыжок'
+  if(go.textContent!==hint)go.textContent=hint
+ }
+ if(j){j+=dt*(j<.65?jumpRate:1);if(j>=1.3){j=0;taps=0;landCar()}}
  if(water){swim(dt);return}
  if(ramp){advanceRamp(dt);return}
  let dx=travel(x)*dt
@@ -1016,13 +1047,20 @@ function update(dt){
  else dx=Math.max(0,x-102)
  }
  x-=dx;dist+=dx
+ if(prize&&x<=prize.gap+20){
+  reward(prize.value);sound(1.25,1.7);prize=null
+ }
  if(road&&x<=road.gap+20){
   ride=road.id;ridePaint=road.paint;ridesLeft=2;road=null
-  spark=.5;earn(1);sound(.72,1.14)
+  reward(1);sound(.72,1.14)
  }
  if(crossing&&!taken&&x<=24&&(j||wings)){
- taken=true;spark=.5;earn(1);sound(1.65)
+ taken=true;starsTaken=1;reward(1);sound(1.65)
  if(drop>=0){queued=drop;nextPaint=dropPaint}
+ }
+ if(taken&&j&&!wings&&x>=-48&&taps>starsTaken){
+  const gained=taps-starsTaken
+  starsTaken=taps;earn(gained);spark=.5;sparkValue=starsTaken;sound(1.6+taps*.16)
  }
  if(x<=-76){
  if(ridesLeft)ridesLeft--
@@ -1043,18 +1081,21 @@ function draw(ms){
  c.lineJoin='round';c.lineCap='round';scene()
  let intro=state==='intro',win=state==='win',p=runnerX()
  let lift=alt?alt*(142+8*Math.sin(t*5)):j?146*4*(j/1.3)*(1-j/1.3):0
+ if(j&&!water&&!ramp)lift*=1+extraLift*rowGap()/146
  if(ride===29)lift+=16+4*Math.sin(t*6)
  if(ride===33&&!j&&!alt&&!ramp)lift+=32*Math.abs(Math.sin(dist/32))
  let wait=!wings&&x<=102.01&&!crossing&&!j
  let scale=intro?Math.min(1.55,H/480):win?1.12:.9
- let tilt=0
+ if(j&&H<660)scale-=.09*extraLift*Math.sin(Math.PI*j/1.3)
+ let tilt=0,twist=1
  if(ramp&&!choosing()){
-  const [h,angle]=rampPose(p)
+  const [h,angle,turn=1]=rampPose(p);twist=turn
   lift+=h;tilt=angle
  }
  if(water&&!choosing())waterScene(p)
  else if(!choosing()){oval(p,Y,58*scale,9,'#73bcdb66')
  at(p,Y-lift-3*Math.abs(Math.sin(t*4)),scale,()=>{
+  if(twist!==1)c.scale(twist,1)
   if(tilt){c.translate(0,-62);c.rotate(tilt);c.translate(0,62)}
   if(flip&&crossing&&j){
    const u=Math.max(0,Math.min(1,(82-x)/150))
@@ -1069,15 +1110,27 @@ function draw(ms){
  })
  } if(!choosing()&&!ramp&&!water){
  let a=intro?W/2+92:p+x
+ if(prize)at(a-prize.gap,Y-66-142*alt+5*Math.sin(t*5),1,()=>{
+  oval(0,0,31,31,'#fff6ca',white,3)
+  if(prize.value===3)giftIcon()
+  else{star(-8,3,1.42,gold);star(10,-6,1.12,'#ff9726')}
+ })
+ if(!wings&&x>=-48)for(let row=2;row<=3;row++){
+  if(starsTaken>=row)continue
+  at(a,Y-rowBase()-(row-1)*rowGap()+3*Math.sin(t*5),1,()=>{
+   star(0,0,1.58,row===2?'#50ecff':'#ff89d8')
+   label(row,0,1,16,ink,white,2)
+  })
+ }
  if(road)transportStar(a-road.gap,Y-66-142*alt,road.id,road.paint)
  if(!taken){
- oval(a,Y-195,26,26,'#fff5b677')
- if(drop>=0)transportStar(a,Y-195,drop,dropPaint)
- else star(a,Y-195+4*Math.sin(t*5),1.65,gold)
+ oval(a,Y-rowBase(),26,26,'#fff5b677')
+ if(drop>=0)transportStar(a,Y-rowBase(),drop,dropPaint)
+ else star(a,Y-rowBase()+4*Math.sin(t*5),1.65,gold)
  }
  if(spark>0){
  for(let q=0;q<7;q++)star(p+Math.sin(q*.898)*(1-spark)*70,Y-204+Math.cos(q*.898)*(1-spark)*70,spark*1.6,gold)
- label('+1',p,Y-260+spark*55,26,gold,ink)
+ label('+'+sparkValue,p-54,Y-224+spark*55,26,gold,ink)
  }
  oval(a,Y,35,6,'#73bcdb66')
  at(a,Y,intro?1.35:1,()=>obstacle(obstacleType(n)))
